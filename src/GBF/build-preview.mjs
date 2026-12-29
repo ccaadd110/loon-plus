@@ -4,7 +4,7 @@ import {mkdirSync,readFileSync,writeFileSync,existsSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {officialPlugin} from './trial-build.mjs'
 
-const version='1.2.1-beta.6'
+const version='1.2.1-beta.7'
 const dir=new URL('trial/'+version+'/',import.meta.url)
 const target=new URL('GBF-SkyLeap-ZH.lpx',dir)
 const base=execFileSync(process.execPath,['build-cache.mjs','--release','--test-base'],{
@@ -20,7 +20,7 @@ assert.ok(output.split('\n').every(line=>Buffer.byteLength(line)<=32766))
 assert.ok(output.includes('常用图 ')&&output.includes('CSS 本地读取 '))
 assert.ok(output.includes('副本重绑')&&output.includes('原图恢复'))
 assert.equal(output.split('response if ${enableZH} == true && ').length,3)
-for (const label of ['显示等待估算','首屏 · 整页导航','驻留解码图前三','最慢分类']) assert.ok(output.includes(label))
+for (const label of ['显示等待估算','首屏 · 整页导航','驻留解码图前三','最慢分类','操作与切页','同源接口瀑布','汉化 XHR 交回','前台帧间隔']) assert.ok(output.includes(label))
 mkdirSync(dir,{recursive:true})
 if(existsSync(target)){
   assert.ok(readFileSync(target,'utf8')===output,'已有不同的同版本预览包，请递增版本')

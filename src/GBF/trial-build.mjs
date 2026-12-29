@@ -143,10 +143,20 @@ function client(stable) {
 }
 function monitor(stable) {
   const code=read('trial-timing.js').replaceAll('speed.api','getSpeed().api')
-  const result=stable ? read('api-errors.js')+'\nconst errors=watchErrors();'+
-    'return {requestTiming,resetTiming(){errors.reset();resetTiming()},latencyRows:()=>[...latencyRows(),...errors.rows()],latencyLabel}' :
+  const result=stable ? read('api-errors.js')+`
+    let ux;
+    const errors=watchErrors(()=>ux);
+    window.__gbfUX7Start=init=>{
+      delete window.__gbfUX7Start;
+      try { ux=init({update,kindOf:errors.kindOf}); } catch {}
+    };
+    document.addEventListener('DOMContentLoaded',()=>{delete window.__gbfUX7Start;},{once:true});
+    return {requestTiming,resetTiming(){errors.reset();ux?.reset();resetTiming()},
+      latencyRows:()=>[...latencyRows(),...(ux?.rows()||[]),...errors.rows()],latencyLabel}` :
     'return {requestTiming,resetTiming,latencyRows,latencyLabel}'
-  return 'window.__gbfTime6=(getSpeed,update)=>{\n'+code+'\n'+result+'};'
+  const source=stable?patch(code,'recent.push({ms,',
+    'ux?.request(e.startTime,e.duration,gameType(path));recent.push({ms,'):code
+  return 'window.__gbfTime6=(getSpeed,update)=>{\n'+source+'\n'+result+'};'
 }
 export function trialPlugin(base=read('release/GBF-SkyLeap-ZH.lpx'),stable=false) {
   const release=base.split('\n')
@@ -194,9 +204,12 @@ export function officialPlugin(base) {
   const [main,boot,...headers]=trialPlugin(base,true).split('\n').filter(r=>r.startsWith('response if '))
   const lines=translationSwitch(base).split('\n')
   const marker=lines.find(line=>line.includes('id="gbf-b3-display"'))
+  // 原面板标记在两个引导脚本后解析，关闭开关时不注入额外监测。
+  const ux=minify('window.__gbfUX7Start?.(bridge=>{'+read('performance-panel.js')+'\nreturn monitorPanel});')
+  const visible=patch(marker,quote+')','<script>'+ux+'</script>'+quote+')')
   const body=lines.filter(line=>line!==marker).map(line=>{
     if(line.includes('max-age=1800'))return headers.join('\n')
-    if(line.includes('gbf-images-beta-v2'))return [marker,main,boot].join('\n')
+    if(line.includes('gbf-images-beta-v2'))return [visible,main,boot].join('\n')
     return line
   }).join('\n')
   assert.ok(body.includes('1.2.0 正式') && body.includes('接口诊断') && body.includes('gbf-b3-display'))

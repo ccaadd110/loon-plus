@@ -1,5 +1,5 @@
 // 仅保留同源游戏接口的分类和数字。请求和响应体都由原调用方处理。
-function watchErrors() {
+function watchErrors(getPanel=()=>null) {
   const kinds = new WeakMap();
   let stats = empty();
   const enabled = [];
@@ -28,7 +28,9 @@ function watchErrors() {
   }
   function recorder(kind) {
     const current=stats,start=performance.now();
+    const end=getPanel()?.begin();
     return (code,name)=>{
+      end?.();
       if(current!==stats)return;
       const key=outcome(code,name);
       current.total++;
@@ -47,7 +49,9 @@ function watchErrors() {
       const kind=category(args[0]);
       if(!kind)return Reflect.apply(original,this,args);
       const record=recorder(kind);
-      const pending=Reflect.apply(original,this,args);
+      let pending;
+      try { pending=Reflect.apply(original,this,args); }
+      catch(err){record(0,'error');throw err;}
       pending.then(r=>{if(r.type!=='opaque'&&r.type!=='opaqueredirect')record(r.status);},
         e=>record(0,e?.name)).catch(()=>{});
       return pending;
@@ -61,7 +65,7 @@ function watchErrors() {
     }
     function done(e){
       clear();
-      try { record(xhr.status,e.type); } catch {}
+      try { record(xhr.status,e.type); getPanel()?.received(e); } catch {}
     }
     for(const type of events)xhr.addEventListener(type,done,true);
     return clear;
@@ -78,9 +82,10 @@ function watchErrors() {
     proto.send=function(...args) {
       const kind=kinds.get(this);
       if(!kind)return Reflect.apply(send,this,args);
-      const clear=listen(this,recorder(kind));
+      const record=recorder(kind);
+      const clear=listen(this,record);
       try { return Reflect.apply(send,this,args); }
-      catch(err){clear();throw err;}
+      catch(err){clear();record(0,'error');throw err;}
     };
     enabled.push('XHR');
   }
@@ -96,5 +101,5 @@ function watchErrors() {
   }
   try {fetchHook();} catch {}
   try {xhrHook();} catch {}
-  return {rows,reset(){stats=empty();}};
+  return {rows,kindOf:x=>kinds.get(x),reset(){stats=empty();}};
 }

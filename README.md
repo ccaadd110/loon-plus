@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | Bilibili 去广告 Plus | 0.2.1 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FBilibili-Plus.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/Bilibili-Plus.lpx) | 开屏、首页、竖屏、相关推荐和评论广告过滤，保留普通弹幕 |
 | 知乎去广告 Plus | 0.5.0 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FZhihu-Reader-Plus.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/Zhihu-Reader-Plus.lpx) | 过滤推荐和回答底部广告，保留连续上滑和分页 |
-| GBF Plus | 1.2.1-beta.6 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FGBF-SkyLeap-ZH.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/GBF-SkyLeap-ZH.lpx) | SkyLeap 简体中文、图片缓存与去重、接口诊断，汉化与浮标分别可开关 |
+| GBF Plus | 1.2.1-beta.7 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FGBF-SkyLeap-ZH.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/GBF-SkyLeap-ZH.lpx) | SkyLeap 简体中文、图片缓存与去重、接口诊断，汉化与浮标分别可开关 |
 
 ## 安装和迁移
 
@@ -26,6 +26,14 @@
 Loon 可读取上述主机的 HTTPS 内容。导入远程版意味着信任后续发布的规则和代码。请定期检查更新。上游接口变化可能导致过滤失效。
 
 GBF 属于非官方测试插件。启用汉化时，第三方脚本可访问游戏页面，使用前请自行评估账号风险。插件在线引用 [biuuu/BLHXFY](https://github.com/biuuu/BLHXFY) 2.9.5，保留完整性校验。译文来自 [BLHXFY 翻译组](https://github.com/BLHXFY-Group/BLHXFY)，遵循 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。仓库不打包翻译词库、汉化脚本或游戏素材。图标以外部链接引用，各应用名称和图标归各自权利人所有。本项目与相关平台无隶属关系。
+
+### GBF Plus 性能监测
+
+打开「显示性能监控悬浮窗」，完整刷新游戏，点「图 · 动」进入「诊断」。点「开始对比」清零本轮统计，再点击救援、进入战斗或返回主页。整页导航和页内路由分开统计。
+
+- 点击和切页按页面内容变化后的两帧估算，静默 160 ms 确认，最多观察 5 秒。连续点击、切后台会中断样本。纯 Canvas 动画、仅样式变化或整页跳转可能无法测到。
+- 汉化统计锁定版本的同源 XHR 从载入到交还游戏回调的时间，含异步等待。浏览器支持时另列长帧中可归因的脚本时长。帧间隔仅在前台操作时采样。
+- 瀑布统计最近 20 条合格同源接口的时间重叠，展示末 6 条。接口先后发生不代表相互依赖。新增诊断仅保留本页内存中的分类、时间和计数，不上传数据。
 
 ## 开发与检查
 
