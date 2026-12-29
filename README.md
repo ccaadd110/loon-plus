@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | Bilibili 去广告 Plus | 0.2.1 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FBilibili-Plus.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/Bilibili-Plus.lpx) | 开屏、首页、竖屏、相关推荐和评论广告过滤，保留普通弹幕 |
 | 知乎去广告 Plus | 0.5.0 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FZhihu-Reader-Plus.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/Zhihu-Reader-Plus.lpx) | 过滤推荐和回答底部广告，保留连续上滑和分页 |
-| GBF Plus | 1.2.1-beta.5 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FGBF-SkyLeap-ZH.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/GBF-SkyLeap-ZH.lpx) | SkyLeap 简体中文、图片缓存与去重、接口诊断，汉化与浮标分别可开关 |
+| GBF Plus | 1.2.1-beta.6 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FGBF-SkyLeap-ZH.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/GBF-SkyLeap-ZH.lpx) | SkyLeap 简体中文、图片缓存与去重、接口诊断，汉化与浮标分别可开关 |
 
 ## 安装和迁移
 

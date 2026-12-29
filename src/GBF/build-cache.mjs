@@ -76,7 +76,7 @@ const releaseHeader = [
   '#!icon = https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/touch_icon.png',
   '#!version = 1.2.0',
   '', '[Argument]',
-  'showPanel = switch,true,type=boolean,tag=显示图 · 动,desc=关闭仅隐藏浮标，汉化和缓存继续运行。修改后请完整刷新游戏页面。'
+  'showPanel = switch,true,type=boolean,tag=显示性能监控悬浮窗,desc=关闭仅隐藏浮标，汉化和缓存继续运行。修改后请完整刷新游戏页面。'
 ]
 const marker = dualPage.replace('response if ', 'response if ${showPanel} == true && ') +
   quote + '<head><meta id="gbf-b3-display" name="gbf-panel" content="on">' + quote + ')'

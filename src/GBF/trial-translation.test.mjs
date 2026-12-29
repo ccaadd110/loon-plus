@@ -23,7 +23,7 @@ function page(url,settings){
 }
 test('汉化默认开启且仅控制两条原始汉化规则',()=>{
   assert.equal(lines.filter(s=>s.startsWith('enableZH = switch,true,type=boolean,')).length,1)
-  assert.equal(lines.filter(s=>s.startsWith('showPanel = switch,true,type=boolean,')).length,1)
+  assert.equal(lines.filter(s=>s.startsWith('showPanel = switch,true,type=boolean,tag=显示性能监控悬浮窗,')).length,1)
   const gated=rules.filter(s=>s.includes(zh))
   assert.equal(gated.length,2)
   for(const s of gated){

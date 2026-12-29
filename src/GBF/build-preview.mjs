@@ -4,7 +4,7 @@ import {mkdirSync,readFileSync,writeFileSync,existsSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {officialPlugin} from './trial-build.mjs'
 
-const version='1.2.1-beta.5'
+const version='1.2.1-beta.6'
 const dir=new URL('trial/'+version+'/',import.meta.url)
 const target=new URL('GBF-SkyLeap-ZH.lpx',dir)
 const base=execFileSync(process.execPath,['build-cache.mjs','--release','--test-base'],{
