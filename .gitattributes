@@ -1,0 +1,4 @@
+*.lpx -text
+*.conf -text
+*.js -text
+*.zip binary
