@@ -1,0 +1,23 @@
+#!name = Bilibili 去广告 Plus
+#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/30/58/c2/3058c2ea-4962-90f6-fa61-c78e2f68d61b/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/512x512bb.jpg
+#!desc = 过滤开屏、首页、竖屏、视频相关推荐和评论区广告，保留普通弹幕。已包含远程脚本规则，请停用旧的独立脚本及同类插件。
+#!version = 0.2.1
+
+[Argument]
+splash = switch,true,type=boolean,tag=过滤开屏广告
+homeFeed = switch,true,type=boolean,tag=过滤首页推荐广告
+storyFeed = switch,true,type=boolean,tag=过滤竖屏广告与购物车
+relatedFeed = switch,true,type=boolean,tag=过滤竖屏相关推荐广告,desc=仅处理竖屏相关推荐中的明确广告卡片。
+
+[Rewrite]
+request if ${splash} == true && ${url} ~= /^https:\/\/app\.bilibili\.com\/x\/v2\/splash\/(?:brand\/list|event\/list2|list|show)\/?(?:\?|$)/ then reject_dict(200)
+request if ${storyFeed} == true && ${url} ~= /^https:\/\/app\.bilibili\.com\/x\/v2\/feed\/index\/story\/cart\/?(?:\?|$)/ then reject_dict(200)
+response if ${homeFeed} == true && ${response.status} == 200 && ${url} ~= /^https:\/\/app\.bilibili\.com\/x\/v2\/feed\/index\/?(?:\?|$)/ then response.json.jq("def flag: . == true or . == 1; def creative: if type == \"number\" then . > 0 elif type == \"string\" then test(\"^[1-9][0-9]*$\") else false end; def adlabel: if type == \"string\" then test(\"^(vertical_|feed_|banner_|story_)?ad(_|$)\") else false end; def advert: if type != \"object\" then false else (.is_ad | flag) or (.card_goto | adlabel) or (.card_type | adlabel) or (.ad_info | if type == \"object\" then (.is_ad | flag) or (.creative_id | creative) else false end) end; def clean: if type == \"array\" then map(select(advert | not)) else . end; if type != \"object\" or (.code != null and .code != 0) then . elif (.data | type) == \"array\" then .data |= clean elif (.data | type) != \"object\" then . elif (.data.items | type) == \"array\" then .data.items |= clean elif (.data.list | type) == \"array\" then .data.list |= clean else . end")
+response if ${storyFeed} == true && ${response.status} == 200 && ${url} ~= /^https:\/\/app\.bilibili\.com\/x\/v2\/feed\/index\/story\/?(?:\?|$)/ then response.json.jq("def flag: . == true or . == 1; def creative: if type == \"number\" then . > 0 elif type == \"string\" then test(\"^[1-9][0-9]*$\") else false end; def adlabel: if type == \"string\" then test(\"^(vertical_|feed_|banner_|story_)?ad(_|$)\") else false end; def advert: if type != \"object\" then false else (.is_ad | flag) or (.card_goto | adlabel) or (.card_type | adlabel) or (.ad_info | if type == \"object\" then (.is_ad | flag) or (.creative_id | creative) else false end) end; def clean: if type == \"array\" then map(select(advert | not)) else . end; if type != \"object\" or (.code != null and .code != 0) then . elif (.data | type) == \"array\" then .data |= clean elif (.data | type) != \"object\" then . elif (.data.items | type) == \"array\" then .data.items |= clean elif (.data.list | type) == \"array\" then .data.list |= clean else . end")
+response if ${relatedFeed} == true && ${response.status} == 200 && ${url} ~= /^https:\/\/app\.bilibili\.com\/x\/v2\/feed\/index\/relate\/story\/?(?:\?|$)/ then response.json.jq("def flag: . == true or . == 1; def creative: if type == \"number\" then . > 0 elif type == \"string\" then test(\"^[1-9][0-9]*$\") else false end; def adlabel: if type == \"string\" then test(\"^(vertical_|feed_|banner_|story_)?ad(_|$)\") else false end; def advert: if type != \"object\" then false else (.is_ad | flag) or (.card_goto | adlabel) or (.card_type | adlabel) or (.ad_info | if type == \"object\" then (.is_ad | flag) or (.creative_id | creative) else false end) end; def clean: if type == \"array\" then map(select(advert | not)) else . end; if type != \"object\" or (.code != null and .code != 0) then . elif (.data | type) == \"array\" then .data |= clean elif (.data | type) != \"object\" then . elif (.data.items | type) == \"array\" then .data.items |= clean elif (.data.list | type) == \"array\" then .data.list |= clean else . end")
+
+[Script]
+@VIDEO_RULE@
+
+[MITM]
+hostname = app.bilibili.com, grpc.biliapi.net

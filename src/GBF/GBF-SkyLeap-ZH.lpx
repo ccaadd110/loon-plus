@@ -1,0 +1,11 @@
+#!name = GBF 简中 · BLHXFY 2.9.5
+#!desc = 在游戏首页加载经完整性校验的汉化脚本。只注入首页，不改分流。成功静默，仅失败时提示。需开启重写、MitM 并信任本机证书。第三方脚本可读取游戏页面。
+#!author = Local · 汉化来自 biuuu/BLHXFY
+#!homepage = https://github.com/biuuu/BLHXFY
+#!version = 1.0.0
+
+[Rewrite]
+response if ${request.method} == "GET" && ${url} ~= /^https:\/\/game\.granbluefantasy\.jp(?::443)?\/(?:index\.(?:php|html?))?(?:[?#].*)?$/ then response.body.replace(/<\/head\s*>/i, `<script defer id="gbf-zh-295" src="https://blhx.danmu9.com/blhxfy/extension.user.js" integrity="sha384-mBrC/HMnosXX6f03nUFGcieU1wfOYsrkAUp/hvzo9fsOUMyAJKDBCsRc9XZEZBPU" crossorigin="anonymous" referrerpolicy="no-referrer"></script><script>(function(){var root=document.documentElement;if(root.hasAttribute('data-gbf-zh'))return;root.setAttribute('data-gbf-zh','295');function notice(text){var bar=document.createElement('button');bar.type='button';bar.textContent=text+' ×';bar.style.cssText='position:fixed!important;top:14%!important;left:50%!important;transform:translateX(-50%)!important;z-index:2147483647!important;white-space:nowrap!important;font:bold 14px/34px system-ui!important;padding:0 12px!important;border:0!important;border-radius:12px!important;width:auto!important;height:auto!important;color:white!important;background:#963e11!important';bar.onclick=function(){bar.remove()};root.appendChild(bar);setTimeout(function(){bar.remove()},24000)}function verify(){if(!window.BLHXFY||!window.blhxfy||typeof window.blhxfy.sendEvent!=='function'){notice('汉化脚本未就绪，请稍后刷新');return}var c=new AbortController();var timer=setTimeout(function(){c.abort()},8000);fetch('https://blhx.danmu9.com/blhxfy/manifest.json',{credentials:'omit',referrerPolicy:'no-referrer',signal:c.signal}).then(function(r){if(!r.ok)throw Error();return r.json()}).then(function(m){if(!m.hashes||!m.hashes['phrase.csv'])throw Error();}).catch(function(){notice('汉化已启动 · 翻译清单加载失败')}).finally(function(){clearTimeout(timer)})}window.addEventListener('DOMContentLoaded',function(){setTimeout(verify,0)},{once:true})})()</script></head>`)
+
+[MitM]
+hostname = game.granbluefantasy.jp

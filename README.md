@@ -1,37 +1,43 @@
 # Loon Plus
 
-从这里下载 Bilibili 去广告 Plus、知乎去广告 Plus 和 GBF Plus 的本地插件。适用于 iPhone 上已安装插件，提示找不到 iCloud 源文件的情况。
+三个可独立订阅的 iOS Loon 插件。用 iPhone 打开下表的「导入」并核对提示。若浏览器未唤起 Loon，长按「订阅地址」复制链接，再在 Loon 插件页按 URL 添加。每次只安装需要的插件。
 
-**[下载三个插件的压缩包](Loon-Plus-Plugins.zip)** · [查看单个插件](Plugins/) · [B 站配套脚本和规则](Scripts/)
-
-## 补齐 iCloud 源文件
-
-1. 在 iPhone 上用有权限的账号登录 GitHub，点开上面的压缩包，再点下载原始文件的按钮。
-2. 在「文件」App 中轻点压缩包解压。选中里面的三个 `.lpx` 文件，放到「iCloud 云盘 → Loon → Plugins」目录下。文件应直接位于 Plugins 里，不要多套一层目录。若已有同名文件，先核对版本并保留较新的副本。
-3. 等待 iCloud 完成同步，重新进入 Loon 查看。无需删除已安装的插件。若提示仍在，检查文件是否能在这台 iPhone 上打开，以及文件名是否多了编号、空格或 `.txt` 后缀。
-
-## 版本和源文件
-
-| 插件 | 版本 | iCloud 文件名 | 说明 |
+| 插件 | 版本 | 安装 | 功能 |
 | --- | --- | --- | --- |
-| Bilibili 去广告 Plus | 0.2.0 | [Bilibili-Plus.lpx](Plugins/Bilibili-Plus.lpx) | 开屏、首页和竖屏广告过滤 |
-| 知乎去广告 Plus | 0.5.0 | [Zhihu-Reader-Plus.lpx](Plugins/Zhihu-Reader-Plus.lpx) | 过滤推荐流与回答底部广告，保留连续翻页 |
-| GBF Plus | 1.2.1-beta.5 | [GBF-SkyLeap-ZH.lpx](Plugins/GBF-SkyLeap-ZH.lpx) | 测试版，可分别切换简体中文和「图 · 动」浮标 |
+| Bilibili 去广告 Plus | 0.2.1 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FBilibili-Plus.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/Bilibili-Plus.lpx) | 开屏、首页、竖屏、相关推荐和评论广告过滤，保留普通弹幕 |
+| 知乎去广告 Plus | 0.5.0 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FZhihu-Reader-Plus.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/Zhihu-Reader-Plus.lpx) | 过滤推荐和回答底部广告，保留连续上滑和分页 |
+| GBF Plus | 1.2.1-beta.5 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FGBF-SkyLeap-ZH.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/GBF-SkyLeap-ZH.lpx) | SkyLeap 简体中文、图片缓存与去重、接口诊断，汉化与浮标分别可开关 |
 
-GBF 选用双开关测试版。原仓库的 [1.2.0 正式版](https://github.com/ccaadd110/gbf-skyleap-loon/blob/e66bd7826159cac433ff8dab3874b0a392994c72/release/GBF-SkyLeap-ZH.lpx) 与它同名，回退前请确认版本。
+## 安装和迁移
 
-## B 站配套文件
+- 请先阅读 [Loon 插件说明](https://nsloon.app/docs/Plugin/)。这三个插件都需要复写和 HTTPS 解密。确认理解解密范围并信任来源后再启用。B 站还需要开启脚本。仅使用自己设备生成并信任的证书。
+- 已安装本地版时，先记下原开关，停用同一应用的本地插件和重复过滤规则，再启用远程版。B 站用户还要停用旧的独立脚本 `Bilibili Plus Video`。0.2.1 已在插件内引用 [远程脚本](Scripts/Bilibili-Plus-video.js)，无需重复添加。保留旧条目可供回退。
+- 远程版按上表的固定 URL 获取更新。需要跟随更新时不要固定插件版本。实际刷新时间受 Loon 资源更新设置和网络缓存影响，也可在 Loon 内手动刷新。停用的本地条目仍可能显示 iCloud 文件缺失提示。
+- [本地插件压缩包](Loon-Plus-Plugins.zip) 只含三个插件文件。B 站的 0.2.1 仍需联网加载脚本。[本地脚本规则示例](Scripts/Bilibili-Plus-video.conf) 仅供维护旧版时参考。
 
-视频下方相关推荐和评论区过滤依赖独立的本地脚本。已安装该脚本时，补齐三个插件源文件即可。
+## 数据范围和使用提示
 
-新设备安装时，下载 [Bilibili-Plus-video.js](Scripts/Bilibili-Plus-video.js) 并在 Loon 里添加同名本地脚本。将 [Bilibili-Plus-video.conf](Scripts/Bilibili-Plus-video.conf) 中的规则加入当前配置的 `[Script]` 段，已有同一规则时跳过。请勿用这条规则覆盖整个配置。停用时一并关闭插件和 Bilibili Plus Video 脚本。
+| 插件 | Loon 解密的主机 | 检查方法 |
+| --- | --- | --- |
+| Bilibili | `app.bilibili.com`、`grpc.biliapi.net` | 播放普通视频，检查滚动弹幕、相关推荐和评论翻页。脚本匹配详情、相关推荐和评论列表，跳过弹幕和播放接口。 |
+| 知乎 | `api.zhihu.com` | 打开多回答问题，检查上滑翻页及评论框上方的广告位。 |
+| GBF | `game.granbluefantasy.jp`、`gbf.game.mbga.jp`、`prd-game-a-granbluefantasy.akamaized.net` | 在 SkyLeap 完整刷新游戏首页，检查技能翻译和「图 · 动」面板。 |
 
-## 更新方式
+Loon 可读取上述主机的 HTTPS 内容。导入远程版意味着信任后续发布的规则和代码。请定期检查更新。上游接口变化可能导致过滤失效。
 
-这是私有文件合集。GitHub 更新后需要手动替换 iCloud 中的对应文件，再在 Loon 更新本地插件。请勿把访问令牌写入订阅地址。原项目保留各自的开发记录和测试，合集独立维护。
+GBF 属于非官方测试插件。启用汉化时，第三方脚本可访问游戏页面，使用前请自行评估账号风险。插件在线引用 [biuuu/BLHXFY](https://github.com/biuuu/BLHXFY) 2.9.5，保留完整性校验。译文来自 [BLHXFY 翻译组](https://github.com/BLHXFY-Group/BLHXFY)，遵循 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。仓库不打包翻译词库、汉化脚本或游戏素材。图标以外部链接引用，各应用名称和图标归各自权利人所有。本项目与相关平台无隶属关系。
 
-- [Bilibili 去广告 Plus](https://github.com/ccaadd110/bilibili-plus-loon)
-- [知乎去广告 Plus](https://github.com/ccaadd110/zhihu-plus-loon)
-- [GBF Plus](https://github.com/ccaadd110/gbf-skyleap-loon)
+## 开发与检查
 
-维护时修改对应文件，在仓库根目录执行 `python bundle.py` 重新生成压缩包。执行 `python bundle.py --check` 可核对压缩包、插件和配套脚本是否一致。
+- [src](src/) 存放插件模板和 GBF 源码。GBF 的模板仅供构建，导入时请使用 [Plugins](Plugins/) 目录中的成品。
+- [Scripts](Scripts/) 存放 B 站脚本源码及匹配规则。构建工具把本地脚本路径改为本仓库的远程地址。维护分支或仓库名变动时请同步修改链接。
+- [tests](tests/) 存放 B 站和知乎测试。GBF 模块测试与源码在同一目录。测试使用合成样本，不需要账号或设备。
+
+构建时使用 Python 3.11 以上、Node.js 26、esbuild 0.27.7 和 jq 1.8.2。将两项工具加入 PATH，或设置 `ESBUILD_BINARY_PATH` 和 `JQ_BINARY_PATH`。在根目录运行下列命令。
+
+```sh
+python tools/build.py --check
+python tools/build.py
+```
+
+第一条在临时目录重建插件、执行离线测试并比对已发布文件和压缩包。第二条在测试通过后写入成品并生成压缩包。修改 GBF 版本时同步维护 `src/GBF/build-preview.mjs`。离线测试不代替手机实测。
