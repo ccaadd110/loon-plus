@@ -86,6 +86,7 @@ export function session(api,ui,mode) {
   const book=mode.history(api,ui.error)
   const info={place:mode.visit(current()),meter:benefits(),book,mode}
   const runner=scheduler(api,info,ui)
+  const advance=ui.advanced?.({api,info,ui,active:runner.live})
   function depart() {
     book.learn(info.place)
     info.place=mode.visit(current())
@@ -98,20 +99,24 @@ export function session(api,ui,mode) {
   }
   function sleep() {
     runner.sleep(true)
+    advance?.pause(true)
     depart()
   }
   function wake() {
     navigate()
     runner.sleep(false)
+    advance?.pause(false)
   }
   function track(key,row) {
     if (info.place!==row.place || !runner.live()) return
+    const early=advance?.used(key,row)
     const credited=info.meter.used(key,row)
     const changed=mode.observe(info.place,key,credited?{...row,credited}:row)
-    if (changed || credited) ui.refresh()
+    if (changed || credited || early) ui.refresh()
   }
   function clear() {
     runner.cancel()
+    advance?.clear()
     book.clear()
     info.place=mode.visit(current())
     info.meter=benefits()
@@ -119,13 +124,10 @@ export function session(api,ui,mode) {
   }
   function rows() {
     const extra=mode.summary?.(info.place,book)||[]
-    return ['预热场景 · '+(slots[info.place.name]||'其他'),...info.meter.rows(),...extra]
+    return ['预热场景 · '+(slots[info.place.name]||'其他'),...info.meter.rows(),...extra,...(advance?.rows()||[])]
   }
-  function pause(value) {
-    if (value) sleep()
-    else wake()
-  }
-  return {navigate,sleep,wake,pause,track,clear,rows,watch:observer(info,track),release:()=>info.meter.release(),
+  const pause=value=>value?sleep():wake()
+  return {navigate,sleep,wake,pause,track,clear,rows,watch:observer(info,track),release:()=>{info.meter.release();advance?.release()},
     place(){navigate();return info.place},details:()=>info.meter.details()}
 }
 
@@ -137,7 +139,7 @@ export function attach(kit,support,mode) {
   kit.sceneLimit=mode.limit
   kit.start=api=>{
     const refresh=()=>{api.refresh();kit.notify?.('assets')}
-    const view=session(api,{...support,refresh},mode)
+    const view=session(api,{...support,refresh,advanced:kit.advanced},mode)
     kit.place=view.place
     kit.sceneRows=view.rows
     kit.sceneDetails=view.details

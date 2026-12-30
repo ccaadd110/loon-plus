@@ -170,7 +170,7 @@ export function trialPlugin(base=read('release/GBF-SkyLeap-ZH.lpx'),stable=false
   let engine=patch(helper,'/* pool-buckets */',read('trial-buckets.js'))
   if(stable) engine=patch(engine,'停用测试前先还原独立图片','日常断开无需还原 · 降级到 1.1 前先还原')
   const display=patch(read('trial-display.js'),'/* decoder */',read('trial-decoder.js'))
-  const boot=head+'<script>'+minify([engine,display,monitor(stable),scanner(),read('trial-runtime.js'),read('trial-repair.js')].join('\n'))+'</script>'
+  const boot=head+'<script>'+minify([decorate.extra||'',engine,display,monitor(stable),scanner(),read('trial-runtime.js'),read('trial-repair.js')].join('\n'))+'</script>'
   const header=release.find(s=>s.includes('max-age=1800')) || release.find(s=>s.includes('max-age=604800'))
     .replace(" && \${request.header['Cookie']} == null then "," then ").replace('max-age=604800','max-age=1800')
   const extra=header.replace(' then ', " && \${request.header['Cookie']} == null then ")

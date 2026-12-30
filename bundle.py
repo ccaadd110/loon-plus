@@ -19,6 +19,11 @@ def read_plugins():
     script = scripts / "Bilibili-Plus-video.js"
     if rule.count(f'script("{script.name}")') != 5 or not script.read_bytes():
         raise ValueError("B 站配套文件缺失或规则引用不匹配")
+    gate = scripts / "GBF-Plus-wifi.js"
+    gbf = plugins["GBF-SkyLeap-ZH.lpx"].decode("utf-8")
+    version, = [line.split("=", 1)[1].strip() for line in gbf.splitlines() if line.startswith("#!version")]
+    if gbf.count(f'/Scripts/{gate.name}?v={version}")') != 1 or not gate.read_bytes():
+        raise ValueError("请检查 GBF 的 Wi-Fi 许可脚本和版本")
     return plugins
 
 
@@ -37,7 +42,7 @@ def main():
         for name, data in plugins.items():
             if archive.read(name) != data:
                 raise ValueError(f"压缩包内版本不一致：{name}")
-    print("PASS: 3 plugins, 2 companion files, archive verified")
+    print("PASS: 3 plugins, 3 companion files, archive verified")
 
 
 if __name__ == "__main__":

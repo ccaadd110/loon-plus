@@ -3,7 +3,8 @@ import {Script} from 'node:vm'
 import assert from 'node:assert/strict'
 import {officialPlugin} from './trial-build.mjs'
 
-export const releaseVersion='1.8.0'
+export const releaseVersion='1.9.0'
+const wifiRule="request if ${assetsPlus} == true && ${wifiPrefetch} == true && ${request.method} == \"GET\" && ${request.header['X-GBF-Plus']} == \"wifi-v1\" && ${url} ~= /^https:\\/\\/(?:gbf\\.game\\.mbga\\.jp|game\\.granbluefantasy\\.jp)(?::443)?\\/favicon\\.ico$/ then script(\"https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Scripts/GBF-Plus-wifi.js?v="+releaseVersion+"\") with timeout=2, tag=\"GBF Plus Wi-Fi\""
 const head='<head data-gbf-b3="120">'
 const quote=String.fromCharCode(96)
 const descriptions={
@@ -69,6 +70,24 @@ export function connect(code,scenes=false,smart=false) {
   return replaceOnce(code,overview,overview+'...(kit?.assetRows?.()||[]),')
 }
 
+// 把无状态的有效期解析放进先执行的引导规则。主规则必须留在 Loon 的单行字节限制内。
+function expanded(base) {
+  function decorate(input) {
+    let src=connect(input,true,true)
+    const pure=src.slice(src.indexOf('function freshness('),src.indexOf('function defaultImageLifetime('))
+    assert.ok(pure.startsWith('function freshness('))
+    decorate.extra='window.__gbfFresh19='+pure+';'
+    src=replaceOnce(src,pure,'const freshness=window.__gbfFresh19;delete window.__gbfFresh19;')
+    src=replaceOnce(src,'kit?.start?.({db,','kit?.start?.({db,hot,policy,save,page,cdn,')
+    src=replaceOnce(src,'const entry=await read(key);',
+      'const early=kit?.need?.(key);const entry=(early&&await early)||await read(key);')
+    src=replaceOnce(src,'const first = hot.keys().next().value;',
+      'const first=kit?.victim?.(hot)??hot.keys().next().value;')
+    return src
+  }
+  return officialPlugin(base,decorate)
+}
+
 function compile(imports,call) {
   const binary=process.env.ESBUILD_BINARY_PATH || 'esbuild'
   const args=['--bundle','--format=iife','--minify','--target=safari15','--charset=utf8',
@@ -93,6 +112,10 @@ function additions(stage) {
   const learn=sceneImport(stage)
   const assets=compile(learn+"import {resources} from './plus-resources.mjs'",scenes?'resources(kit,attachScenes)':'resources(kit)')
   const scripts=[['assetsPlus',assets]]
+  if (stage>=9) {
+    scripts.push(['assetsPlus',compile("import {advance} from './plus-advance.mjs'",'advance(kit)')])
+    scripts.push(['wifiPrefetch',compile('','kit.wifi=true')])
+  }
   let deps="import {view} from './plus-view.mjs';", tabs=[]
   if (stage>=4) {
     const loot=stage>=5
@@ -114,6 +137,7 @@ function additions(stage) {
 function options(stage) {
   const intro=stage>=8?'按场景自动调节本地预热并统计收益':stage===7?'按场景预热本地图片并统计实际复用':'仅预热本地常用图'
   const lines=['assetsPlus = switch,true,type=boolean,tag=资源缓存增强,desc='+intro+'，复用符合条件的语音、音效和版本化译文。关闭不影响原图库。']
+  if (stage>=9) lines.push('wifiPrefetch = switch,true,type=boolean,tag=Wi-Fi 智能预取,desc=需开启资源缓存增强。只在确认连接 Wi-Fi 时提前读取清单中的公开图片，每场景最多 4 张或 2 MiB，整页最多 6 MiB。关闭保留本地预热。')
   const tag=stage>=5?'战斗与掉落统计':'战斗统计'
   if (stage>=4) lines.push('trackRuns = switch,false,type=boolean,tag='+tag+
     ',desc=开启后只读战斗开始和结算，在游戏站点本地保存摘要。最多 180 天或 2 万场，关闭后保留历史。')
@@ -129,16 +153,17 @@ function insert(plugin,scripts) {
   const prefix=boot.split(quote)[0]
   // Loon 每次在同一 head 后插入，最后添加的脚本最先运行。
   const linesAdded=scripts.reverse().map(([option,script])=>{
-    const guard='response if $'+'{'+option+'} == true && '
+    const required=option==='wifiPrefetch'?'$'+'{assetsPlus} == true && ':''
+    const guard='response if '+required+'$'+'{'+option+'} == true && '
     return prefix.replace('response if ',guard)+quote+head+'<script>'+script+'</script>'+quote+')'
   })
   return replaceOnce(plugin,boot,[boot,...linesAdded].join('\n'))
 }
 
-export function buildPlus(base,stage=8) {
-  assert.ok([3,4,5,6,7,8].includes(stage))
-  const version=stage>=8?releaseVersion:stage===6?'1.6.1':'1.'+stage+'.0'
-  let body=officialPlugin(base,code=>connect(code,stage>=7,stage>=8))
+export function buildPlus(base,stage=9) {
+  assert.ok([3,4,5,6,7,8,9].includes(stage))
+  const version=stage>=9?releaseVersion:stage===6?'1.6.1':'1.'+stage+'.0'
+  let body=stage>=9?expanded(base):officialPlugin(base,code=>connect(code,stage>=7,stage>=8))
   body=replaceOnce(body,'#!version = 1.2.0','#!version = '+version)
   body=replaceOnce(body,'1.2.0 正式',version+' 正式')
   body=replaceOnce(body,body.split('\n').find(line=>line.startsWith('#!desc = ')),
@@ -147,6 +172,7 @@ export function buildPlus(base,stage=8) {
   if (stage>=6) body=replaceOnce(body,'关闭仅隐藏浮标，缓存和汉化设置不变。',
     '轻点看详情，拖动贴边并在本站记住位置。关闭仅隐藏悬浮窗。')
   body=insert(body,additions(stage))
+  if (stage>=9) body=replaceOnce(body,'[MitM]','[Script]\n'+wifiRule+'\n\n[MitM]')
   for (const line of body.split('\n')) assert.ok(Buffer.byteLength(line)<=32766,'单条规则超过 32766 字节')
   return body
 }

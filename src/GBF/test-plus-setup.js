@@ -9,6 +9,7 @@
   window.addEventListener('error',evt=>fixture.errors.push(evt.message))
   window.addEventListener('unhandledrejection',evt=>fixture.errors.push(String(evt.reason)))
   window.mockPlus=fixture
+  if (location.search.startsWith('?plan')) setupPlans(fixture)
   if (/^[?](scene|adapt)/.test(location.search)) trackSceneReads(fixture)
   if(location.search==='?late') {
     const open=indexedDB.open.bind(indexedDB)
@@ -29,6 +30,10 @@
     }
   }
   window.fetch=function(url,options) {
+    if (fixture.preflight) {
+      const request=fixture.preflight(url,options,native)
+      if (request) return request
+    }
     if (url!==fixture.sound && url!==fixture.zh) return native(url,options)
     fixture.calls++
     const voice=url===fixture.sound
@@ -39,6 +44,29 @@
     return Promise.resolve(response)
   }
 })()
+
+function setupPlans(mock) {
+  const mode=location.search.slice(1)
+  mock.checks=0;mock.fetches=0;mock.cancelled=0
+  class Queue {loadManifest(list) {return list.length}}
+  window.createjs={LoadQueue:Queue}
+  Object.defineProperty(navigator,'connection',{value:{type:'wifi',saveData:false}})
+  const permission=(url,options)=>url==='/favicon.ico' && options?.headers?.['X-GBF-Plus']==='wifi-v1'
+  mock.preflight=(url,options,native)=>{
+    if (permission(url,options)) {
+      mock.checks++
+      const headers={'X-GBF-Plus':'wifi-v1'}
+      return Promise.resolve(new Response(mode==='planNoWifi'?'0':'1',{headers}))
+    }
+    if (!String(url).includes('/pre-') || options?.priority!=='low') return
+    mock.fetches++
+    if (['planCancel','planSleep'].includes(mode)) return new Promise((ok,no)=>{
+      options.signal.addEventListener('abort',()=>{mock.cancelled++;no(Error('cancelled'))})
+    })
+    if (mode==='planLate') return new Promise(resolve=>setTimeout(()=>resolve(native(url,options)),350))
+    return native(url,options)
+  }
+}
 
 function trackSceneReads(fixture) {
   fixture.reads=[]

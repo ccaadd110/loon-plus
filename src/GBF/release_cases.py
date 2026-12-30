@@ -80,7 +80,7 @@ def diagnose(hooks,phase,mob):
     if phase=='hidden':
         return hooks.replace('async function test(){','async function test(){'+hidden)
     if phase not in ('warm','reopen'):return hooks
-    version='1.8.0 正式' if plus else '1.2.0 正式'
+    version='1.9.0 正式' if plus else '1.2.0 正式'
     hooks=hooks.replace('1.2.0-beta.7',version).replace("phase==='warm'","true")
     hooks=hooks.replace('async function test(){',network+'async function test(){')
     hooks=hooks.replace('await testMonitor(shadow,info);','await errors(shadow,info);await testMonitor(shadow,info);')

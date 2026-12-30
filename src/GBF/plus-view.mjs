@@ -22,7 +22,7 @@ async function assets(ctx,container) {
   try {
     for (const text of await kit.usage()) container.append(el('div',text))
   } catch {container.append(note('没有读到资源库，原始请求仍可继续。'))}
-  container.append(note('只复用已访问过的语音、音效和带版本的译文。预热只读本地图片。'),
+  container.append(note(kit.advanced?'下一场景与大动画优先读本机。Wi-Fi 智能预取只处理已加载清单中的公开图片。提前量是就绪到用图的间隔，不代表节省时长。':'只复用已访问过的语音、音效和带版本的译文。预热只读本地图片。'),
     confirmClear('清除语音、音效和译文缓存',kit.clearAssets,()=>ctx.change({})),
     note('保留 B3 图库、去重数据、汉化设置和战绩。'))
 }

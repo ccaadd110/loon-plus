@@ -40,6 +40,15 @@ def baseline():
     return subprocess.check_output(["node", "--input-type=module", "-e", js], cwd=ROOT, encoding="utf8")
 
 
+def previous():
+    js = """import {buildPlus} from './plus-build.mjs'
+    import {execFileSync} from 'node:child_process'
+    const opts={encoding:'utf8'}
+    const base=execFileSync(process.execPath,['build-cache.mjs','--release','--test-base'],opts)
+    process.stdout.write(buildPlus(base,8))"""
+    return subprocess.check_output(["node", "--input-type=module", "-e", js], cwd=ROOT, encoding="utf8")
+
+
 def load_rule(html, rule, allow):
     if not rule.startswith("response if ") or "response.body.replace" not in rule:
         return html
@@ -59,10 +68,14 @@ def load_rule(html, rule, allow):
 
 def html_for(mode):
     plugin = OLD if mode in ("before", "rollback") else PLUGIN.read_text("utf8")
+    if mode == "planBack":
+        plugin = PREVIOUS
     allow = {"enableZH", "showPanel", "assetsPlus"}
     if mode in ("record", "warm", "clear", "archive", "limited"):
         allow.update(("trackRuns", "mapGuide"))
-    if mode in ("sceneSeed", "sceneOff", "adaptSeed", "adaptOff"):
+    if mode.startswith("plan") and mode not in ("planOff", "planLocal", "planSeed"):
+        allow.add("wifiPrefetch")
+    if mode in ("sceneSeed", "sceneOff", "adaptSeed", "adaptOff", "planSeed"):
         allow.remove("assetsPlus")
     if mode == "sceneHidden":
         allow.remove("showPanel")
@@ -76,6 +89,8 @@ def html_for(mode):
     checks = (ROOT / "test-plus-dock.js").read_text("utf8") + "\n" + (ROOT / "test-plus-client.js").read_text("utf8")
     if mode.startswith("scene"):
         checks = (ROOT / "test-plus-scene.js").read_text("utf8")
+    if mode.startswith("plan"):
+        checks = (ROOT / "test-plus-advance.js").read_text("utf8")
     if mode.startswith("adapt"):
         checks = (ROOT / "test-plus-adaptive.js").read_text("utf8")
     body = '<body><p id="result">START</p><img src="/hold"><script>'
@@ -121,7 +136,8 @@ def check(mode, folder):
     DONE.clear()
     chrome = os.environ.get("PLUS_BROWSER", os.path.join(os.environ.get("ProgramFiles", ""),
                             r"Google\Chrome\Application\chrome.exe"))
-    url = SERVER + "/?" + mode + "#raid_multi/11111111111"
+    route = "#quest/assist" if mode.startswith("plan") else "#raid_multi/11111111111"
+    url = SERVER + "/?" + mode + route
     args = [chrome, "--headless", "--no-first-run", "--disable-background-networking", "--disable-gpu",
             "--disable-extensions", "--window-size=390,820", "--user-data-dir=" + folder, "--dump-dom", url]
     proc = subprocess.run(args, capture_output=True, timeout=38, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -141,6 +157,7 @@ def suite(phases):
 
 if __name__ == "__main__":
     OLD = baseline()
+    PREVIOUS = previous()
     with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as site:
         SERVER = "http://127.0.0.1:" + str(site.server_port)
         threading.Thread(target=site.serve_forever, daemon=True).start()
@@ -148,12 +165,19 @@ if __name__ == "__main__":
             suite(("before", "default", "late", "record", "warm", "off", "rollback", "clear", "archive", "limited"))
             suite(("sceneSeed", "sceneLearn", "sceneOff", "sceneHidden", "sceneSleep", "sceneRepeat", "sceneEmpty"))
             suite(("adaptSeed", "adapt1", "adapt2", "adapt3", "adaptOff", "adaptCheck"))
+            suite(("planSeed", "planLocal", "planOff", "planNoWifi", "planCancel", "planSleep",
+                   "planWifi", "planLate", "planBack", "planReuse", "planBudget"))
         finally:
             site.shutdown()
     assert REQUESTS.count("/assets/img/sp/old.png") == 1, REQUESTS
     assert REQUESTS.count("/resultmulti/content/index/11111111111") == 5, REQUESTS
     assert len([p for p in REQUESTS if p.endswith("/scene.png")]) == 5, REQUESTS
     assert not any("/smart-fixture/" in p for p in REQUESTS), "预热误发网络请求"
+    assert sum("pre-cap" in p for p in REQUESTS) == 4, REQUESTS
+    assert REQUESTS.count("/assets/img/sp/cjs/pre-new.png") == 1, REQUESTS
+    assert REQUESTS.count("/assets/img/sp/cjs/pre-late.png") == 1, REQUESTS
+    assert not any("/pre-local" in p or "/pre-blocked" in p for p in REQUESTS), "误发请求"
+    print("PASS 预测、独立大图、网络限制、取消、合并与跨页复用")
     print("PASS 自适应预热、四场景三轮调整与持久化")
     print("PASS 场景学习、重开、前台命中、快速切换、关闭与清空")
     print("PASS 浮窗拖动与记忆、升级、重开、去重、关闭、回退、分库清理、历史上限和存储不可用")
