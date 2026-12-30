@@ -1,9 +1,9 @@
-// Bilibili 去广告 Plus 0.2.0。只读指定的 protobuf 字段，不转换视频和评论 ID。
+// Bilibili 去广告 Plus 0.3.2。只读指定的 protobuf 字段，不转换视频和评论 ID。
 (function () {
   'use strict'
   const limit = 5 * 1024 * 1024
   const drop = Symbol('ad')
-  const address = /^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com)\/bilibili\.(app\.view(?:unite)?\.v1\.View\/(?:View|RelatesFeed)|main\.community\.reply\.v1\.Reply\/MainList)(?:\?.*)?$/
+  const address = /^https:\/\/(?:grpc\.biliapi\.net|app\.bilibili\.com|app\.biliapi\.net|app\.biliapi\.com)(?::443)?\/bilibili\.(app\.(?:viewunite\.v1\.View\/(?:View|RelatesFeed|AIRelateAsync)|view\.v1\.View\/(?:View|RelatesFeed|PlayerRelates))|app\.viewunite\.v1\.View\/ViewProgress|main\.community\.reply\.v1\.Reply\/MainList|app\.dynamic\.v2\.Dynamic\/Dyn(?:All|Video)(?:Personal)?|polymer\.app\.search\.v1\.Search\/SearchAll)(?:\?[^#]*)?$/
   let remaining = 80000
 
   // 仅解析长度和字段标签。值可能是 64 位整数，只跳过，不做数值转换。
@@ -87,40 +87,56 @@
     return join(parts)
   }
 
-  function relatedCard(bytes) {
+  // 仅识别经过核对的字段。普通视频、游戏和直播卡片不因类别被删。
+  function some(bytes, test) {
     const pos = {i: 0}
-    let kind = 0
-    let cm = false
     while (pos.i < bytes.length) {
       const f = field(bytes, pos)
-      if (f.id === 1 && f.wire === 0) kind = number(bytes, {i: f.begin})
-      if (f.id === 6 && f.wire === 2) cm = true
+      if (test(f)) return true
     }
-    if (kind === 5 || (!kind && cm)) return drop
-    return bytes
+    return false
   }
-
+  const nested = (b, id, test) => some(b, f =>
+    f.id === id && f.wire === 2 && test(b.subarray(f.begin, f.end)))
+  const tagged = (b, id, n) => some(b, f =>
+    f.id === id && f.wire === 0 && number(b, {i:f.begin}) === n)
+  const payload = (b, id) => nested(b, id, value => value.length > 0)
   const remove = () => drop
   const child = rules => bytes => rewrite(bytes, rules)
-  const relates = child({1: relatedCard})
-  // ViewReply.tab → TabModule.introduction → modules → Relates.cards
-  const tab = child({1: child({2: child({2: child({22: relates})})})})
-  const legacyCard = bytes => {
-    let cm = false
-    const pos = {i: 0}
-    while (pos.i < bytes.length) {
-      const f = field(bytes, pos)
-      if (f.id === 28 && f.wire === 2 && f.end > f.begin) cm = true
-    }
-    return cm ? drop : bytes
+  const where = test => b => test(b) ? drop : b
+  const relatedCard = where(b => tagged(b,1,5) || payload(b,6) || payload(b,11))
+  const legacyCard = where(b => payload(b,28))
+  const relates = child({1:relatedCard})
+  const moduleCards = child({22:relates})
+  const tab = child({1:child({2:child({2:moduleCards})})})
+  const dynamic = child({1:where(b=>tagged(b,1,15))})
+  // 只看置顶项的结构化商品标记或明确商业链接，不按商品名或普通短链删评论。
+  function commercialLink(b) {
+    if (!b.length || b.length>4096) return false
+    const url = String.fromCharCode.apply(null,b)
+    return /^https?:\/\/(?:b23\.tv\/(?:cm|mall)(?:\/|[?#]|$)|cm\.bilibili\.com\/ad-showcase-h5\/?#\/goods-select(?:[/?#]|$))/i.test(url)
   }
+  const product = b => some(b,f => f.id===1 && f.wire===0 && b[f.begin]!==0)
+  const goods = b => nested(b,10,product) || nested(b,4,commercialLink) || nested(b,13,commercialLink)
+  const link = b => nested(b,1,commercialLink) || nested(b,2,goods)
+  const pin = where(b => nested(b,12,c=>nested(c,5,link)))
   const routes = {
-    'app.viewunite.v1.View/View': child({5: tab, 7: remove}),
+    'app.viewunite.v1.View/View': child({5:tab,7:remove}),
     'app.viewunite.v1.View/RelatesFeed': relates,
-    'app.view.v1.View/View': child({10: legacyCard, 30: remove, 31: remove, 41: remove, 48: remove}),
-    'app.view.v1.View/RelatesFeed': child({1: legacyCard}),
-    'main.community.reply.v1.Reply/MainList': child({11: remove})
+    'app.viewunite.v1.View/AIRelateAsync': child({1:remove,2:child({1:moduleCards})}),
+    // 仅删除 video_guide.material，保留章节、缩略图、弹幕和互动数据。
+    'app.viewunite.v1.View/ViewProgress': child({1:child({1:remove})}),
+    'app.view.v1.View/View': child({10:legacyCard,30:remove,31:remove,41:remove,48:remove}),
+    'app.view.v1.View/RelatesFeed': child({1:legacyCard}),
+    'app.view.v1.View/PlayerRelates': child({1:legacyCard}),
+    'main.community.reply.v1.Reply/MainList': child({4:pin,11:remove,14:pin,28:where(b=>tagged(b,1,3))}),
+    'app.dynamic.v2.Dynamic/DynAll': child({1:dynamic}),
+    'app.dynamic.v2.Dynamic/DynVideo': child({1:dynamic}),
+    'app.dynamic.v2.Dynamic/DynAllPersonal': dynamic,
+    'app.dynamic.v2.Dynamic/DynVideoPersonal': dynamic,
+    'polymer.app.search.v1.Search/SearchAll': child({4:where(b=>payload(b,25))})
   }
+
 
   function readFrame(bytes) {
     if (!(bytes instanceof Uint8Array) || bytes.length < 5 || bytes.length > limit) return

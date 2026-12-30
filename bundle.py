@@ -17,7 +17,7 @@ def read_plugins():
     scripts = ROOT / "Scripts"
     rule = (scripts / "Bilibili-Plus-video.conf").read_text("utf-8")
     script = scripts / "Bilibili-Plus-video.js"
-    if f"script-path={script.name}," not in rule or not script.read_bytes():
+    if rule.count(f'script("{script.name}")') != 5 or not script.read_bytes():
         raise ValueError("B 站配套文件缺失或规则引用不匹配")
     return plugins
 

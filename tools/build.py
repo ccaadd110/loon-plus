@@ -31,9 +31,12 @@ def build_bili(work):
     name = "Bilibili-Plus.lpx"
     template = (work / "src" / "Bilibili" / name).read_text("utf8")
     rule = (work / "Scripts" / "Bilibili-Plus-video.conf").read_text("utf8").strip()
-    if rule.count("script-path=Bilibili-Plus-video.js,") != 1:
+    script = "Bilibili-Plus-video.js"
+    local = f'script("{script}")'
+    if rule.count(local) != 5:
         raise ValueError("请检查配套脚本文件名")
-    remote = rule.replace("script-path=", "script-path=" + RAW)
+    version, = [line.split("=", 1)[1].strip() for line in template.splitlines() if line.startswith("#!version")]
+    remote = rule.replace(local, f'script("{RAW}{script}?v={version}")')
     if template.count("@VIDEO_RULE@") != 1:
         raise ValueError("请检查脚本插入位置")
     result = template.replace("@VIDEO_RULE@", remote)
@@ -42,7 +45,7 @@ def build_bili(work):
 
 def prepare(work):
     for name in ("src", "tests", "Scripts"):
-        shutil.copytree(ROOT / name, work / name)
+        shutil.copytree(ROOT / name, work / name, ignore=shutil.ignore_patterns("trial"))
     shutil.copyfile(ROOT / "bundle.py", work / "bundle.py")
     (work / "Plugins").mkdir()
     name = "Zhihu-Reader-Plus.lpx"
@@ -53,9 +56,10 @@ def prepare(work):
 
 def validate(work):
     jq = os.environ.get("JQ_BINARY_PATH", "jq")
-    for test in ["test_plus.py", "test_reader.py"]:
+    for test in ["test_plus.py", "test_catalog.py", "test_feed.py", "test_reader.py"]:
         run(work, sys.executable, "-I", "-B", "-X", "utf8", "tests/" + test, jq)
     run(work, "node", "tests/test_video.cjs")
+    run(work, "node", "tests/test_video_routes.cjs")
     run(work, sys.executable, "bundle.py")
 
 

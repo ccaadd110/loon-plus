@@ -8,11 +8,13 @@ const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8')
 const scriptFile = 'Scripts/Bilibili-Plus-video.js'
 const ruleFile = 'Scripts/Bilibili-Plus-video.conf'
 const code = new vm.Script(read(scriptFile))
-const pattern = new RegExp(read(ruleFile).split(' ')[1])
-assert.ok(read(ruleFile).includes('script-path=' + path.basename(scriptFile) + ','))
-assert.ok(read(ruleFile).includes('binary-body-mode=true'))
-const remote = read('Plugins/Bilibili-Plus.lpx').split('\n').filter(s => s.startsWith('http-response '))
-assert.deepEqual(remote, [read(ruleFile).trim().replace('script-path=', 'script-path=https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Scripts/')])
+const local = read(ruleFile).trim().split('\n')
+const source = read('Plugins/Bilibili-Plus.lpx')
+const remote = source.split('[Script]\n')[1].split('\n[MITM]')[0].trim().split('\n')
+const url = 'https://raw.githubusercontent.com/ccaadd110/loon-plus/main/' + scriptFile + '?v=0.3.2'
+assert.deepEqual(remote, local.map(s => s.replace(path.basename(scriptFile), url)))
+const mainRoutes = remote.filter(s => /enable=\$\{(video|comments)\}/.test(s))
+const covers = url => mainRoutes.some(s => new RegExp(s.split(' ~= /')[1].split('/ then ')[0]).test(url))
 const bytes = (...ns) => Buffer.from(ns)
 const join = (...parts) => Buffer.concat(parts)
 const base = 'https://grpc.biliapi.net/bilibili.'
@@ -49,7 +51,7 @@ function run(url, body, options = {}) {
 }
 
 function expect(url, src, result) {
-  assert.ok(pattern.test(url))
+  assert.ok(covers(url))
   for (const compressed of [0, 1]) {
     const out = run(url, frame(src, compressed))
     assert.equal(out[0], compressed)
@@ -78,7 +80,7 @@ expect(old+'View', join(bin(10, legacyAd), ...[30, 31, 41, 48].map(id => bin(id,
 
 for (const url of [dm+'DmView', dm+'DmSegMobile', view+'ViewProgress', view+'View/extra',
   base+'app.playerunite.v1.Player/PlayViewUnite', reply+'More', reply.replace('grpc.', 'fake.')]) {
-  assert.ok(!pattern.test(url))
+  assert.ok(!covers(url))
   assert.equal(run(url, frame(join(cm, ad, bin(11, cm)), 0)), undefined)
 }
 const valid = frame(cm, 0)

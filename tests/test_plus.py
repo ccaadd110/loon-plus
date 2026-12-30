@@ -17,24 +17,20 @@ def matched(url):
 
 
 def test_scope():
-    assert len(rules) == 5
-    assert source.count(" = switch,true,") == 4
-    hosts = "app.bilibili.com, grpc.biliapi.net"
-    assert source.split("[MITM]")[1].strip() == "hostname = " + hosts
+    assert len(rules) == 22
+    assert source.count(" = switch,true,") == 19
     assert source.startswith("#!name = Bilibili 去广告 Plus\n#!icon = https://is1-ssl.mzstatic.com/")
     assert source.count("[Script]") == 1 and "[Rule]" not in source
     for path in ["brand/list", "event/list2", "list", "show"]:
         assert matched(root + "splash/" + path + "?v=1") == [0]
-    for i, suffix in enumerate(["/story/cart", "", "/story", "/relate/story"], 1):
+    for suffix, count in [("/story/cart",1), ("",2), ("/story",2), ("/relate/story",2)]:
         for tail in ["", "/", "?cursor=mock"]:
-            assert matched(root + "feed/index" + suffix + tail) == [i]
+            assert len(matched(root + "feed/index" + suffix + tail)) == count
     for path in ["feed/index2", "feed/index/story/next", "splash/list/banner", "dm/view", "dm/seg.so"]:
         assert not matched(root + path)
     for host in ("app.bilibili.com", "grpc.biliapi.net", "api.bilibili.com"):
         for path in ("bilibili.community.service.dm.v1.DM/DmView",
                      "bilibili.community.service.dm.v1.DM/DmSegMobile",
-                     "bilibili.app.viewunite.v1.View/ViewProgress",
-                     "bilibili.app.viewunite.v1.View/View",
                      "bilibili.app.playerunite.v1.Player/PlayViewUnite",
                      "x/v2/dm/web/view", "x/v2/dm/list.so"):
             assert not matched("https://" + host + "/" + path)
@@ -42,7 +38,8 @@ def test_scope():
 
 
 def test_filters():
-    expressions = {json.loads(s.split("response.json.jq(")[1][:-1]) for s in rules[2:]}
+    expressions = {json.loads(s.split("response.json.jq(")[1][:-1]) for s in rules
+                   if "json.jq(" in s and any("{"+k+"}" in s for k in ("homeFeed","storyFeed","relatedFeed"))}
     assert len(expressions) == 1
     cmd = [sys.argv[1] if len(sys.argv) > 1 else "jq", "-c", expressions.pop()]
     keep = [{"card_goto": "av", "id": 9876543210123456789},

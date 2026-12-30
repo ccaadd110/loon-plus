@@ -4,28 +4,32 @@
 
 | 插件 | 版本 | 安装 | 功能 |
 | --- | --- | --- | --- |
-| Bilibili 去广告 Plus | 0.2.1 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FBilibili-Plus.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/Bilibili-Plus.lpx) | 开屏、首页、竖屏、相关推荐和评论广告过滤，保留普通弹幕 |
+| Bilibili 去广告 Plus | 0.3.2 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FBilibili-Plus.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/Bilibili-Plus.lpx) | 19 项独立开关，覆盖开屏、推荐、暂停、评论、动态、搜索、直播、会员推广、追番与影视页等 |
 | 知乎去广告 Plus | 0.5.0 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FZhihu-Reader-Plus.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/Zhihu-Reader-Plus.lpx) | 过滤推荐和回答底部广告，保留连续上滑和分页 |
 | GBF Plus | 1.2.1-beta.7 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FGBF-SkyLeap-ZH.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/GBF-SkyLeap-ZH.lpx) | SkyLeap 简体中文、图片缓存与去重、接口诊断，汉化与浮标分别可开关 |
 
 ## 安装和迁移
 
 - 请先阅读 [Loon 插件说明](https://nsloon.app/docs/Plugin/)。这三个插件都需要复写和 HTTPS 解密。确认理解解密范围并信任来源后再启用。B 站还需要开启脚本。仅使用自己设备生成并信任的证书。
-- 已安装本地版时，先记下原开关，停用同一应用的本地插件和重复过滤规则，再启用远程版。B 站用户还要停用旧的独立脚本 `Bilibili Plus Video`。0.2.1 已在插件内引用 [远程脚本](Scripts/Bilibili-Plus-video.js)，无需重复添加。保留旧条目可供回退。
+- 已安装本地版时，先记下原开关，停用同一应用的本地插件和重复过滤规则，再启用远程版。B 站用户还要停用旧的独立脚本 `Bilibili Plus Video`。0.3.2 已在插件内引用 [远程脚本](Scripts/Bilibili-Plus-video.js)，无需重复添加。保留旧条目可供回退。
 - 远程版按上表的固定 URL 获取更新。需要跟随更新时不要固定插件版本。实际刷新时间受 Loon 资源更新设置和网络缓存影响，也可在 Loon 内手动刷新。停用的本地条目仍可能显示 iCloud 文件缺失提示。
-- [本地插件压缩包](Loon-Plus-Plugins.zip) 只含三个插件文件。B 站的 0.2.1 仍需联网加载脚本。[本地脚本规则示例](Scripts/Bilibili-Plus-video.conf) 仅供维护旧版时参考。
+- [本地插件压缩包](Loon-Plus-Plugins.zip) 只含三个插件文件。B 站的 0.3.2 仍需联网加载脚本。[脚本规则模板](Scripts/Bilibili-Plus-video.conf) 使用插件参数，无需单独安装。
 
 ## 数据范围和使用提示
 
 | 插件 | Loon 解密的主机 | 检查方法 |
 | --- | --- | --- |
-| Bilibili | `app.bilibili.com`、`grpc.biliapi.net` | 播放普通视频，检查滚动弹幕、相关推荐和评论翻页。脚本匹配详情、相关推荐和评论列表，跳过弹幕和播放接口。 |
+| Bilibili | `app.bilibili.com`、`grpc.biliapi.net`、`app.biliapi.net`、`app.biliapi.com`、`api.live.bilibili.com`、`api.bilibili.com`、`api.biliapi.net` | 播放普通视频，检查滚动弹幕、相关推荐和评论翻页。检查暂停、直播、追番、影视页及会员入口。规则跳过普通弹幕和播放地址接口。 |
 | 知乎 | `api.zhihu.com` | 打开多回答问题，检查上滑翻页及评论框上方的广告位。 |
 | GBF | `game.granbluefantasy.jp`、`gbf.game.mbga.jp`、`prd-game-a-granbluefantasy.akamaized.net` | 在 SkyLeap 完整刷新游戏首页，检查技能翻译和「图 · 动」面板。 |
 
 Loon 可读取上述主机的 HTTPS 内容。导入远程版意味着信任后续发布的规则和代码。请定期检查更新。上游接口变化可能导致过滤失效。
 
 GBF 属于非官方测试插件。启用汉化时，第三方脚本可访问游戏页面，使用前请自行评估账号风险。插件在线引用 [biuuu/BLHXFY](https://github.com/biuuu/BLHXFY) 2.9.5，保留完整性校验。译文来自 [BLHXFY 翻译组](https://github.com/BLHXFY-Group/BLHXFY)，遵循 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。仓库不打包翻译词库、汉化脚本或游戏素材。图标以外部链接引用，各应用名称和图标归各自权利人所有。本项目与相关平台无隶属关系。
+
+### Bilibili 去广告 Plus 0.3.2
+
+19 项过滤默认开启，在插件详情中分别调整。升级后请退出旧播放页再打开。过滤「播放过程推广素材」处理视频进度中的推广，「播放页广告素材」仅处理素材接口。追番和影视各有开关，按广告标记和商业跳转过滤，保留普通卡片。关闭某一开关只停用对应过滤，主机解密范围保持不变。需要停止该插件的全部处理时，请停用插件。
 
 ### GBF Plus 性能监测
 
