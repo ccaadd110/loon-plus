@@ -8,8 +8,8 @@ const desired=0.8,low=0.5,minExtra=3
 export const quota=state=>state.units*stepBytes
 const inRange=(value,min,max)=>Number.isInteger(value) && value>=min && value<=max
 
-function validSettings(state) {
-  return state && inRange(state.amount,minAmount,maxAmount) && state.amount%step===0 &&
+function validSettings(state,limit) {
+  return state && inRange(state.amount,minAmount,limit) && state.amount%step===0 &&
     inRange(state.units,minUnits,maxUnits)
 }
 function validWindow(s) {
@@ -17,24 +17,35 @@ function validWindow(s) {
   return inRange(s.prepared,s.visits,s.amount*s.visits) && inRange(s.used,0,s.prepared) &&
     inRange(s.byCount,0,128*s.visits) && inRange(s.bySize,0,128*s.visits)
 }
-export function tuning(state) {
-  if (!validSettings(state)) return {...defaults,...reset}
+const combatMax=96
+export function tuning(state,name) {
+  const fight=name==='fight',combat=fight?{combat:1}:{}
+  const fresh=fight?{amount:24,units:4}:defaults
+  if (!validSettings(state,fight?combatMax:maxAmount)) return {...fresh,...combat,...reset}
+  if (fight && state.combat!==1) return {...combat,amount:Math.max(24,state.amount),units:state.units,...reset}
   const {amount,units,visits,prepared,used,byCount,bySize}=state
-  if (!validWindow(state)) return {amount,units,...reset}
-  return {amount,units,visits,prepared,used,byCount,bySize}
+  if (!validWindow(state)) return {amount,units,...combat,...reset}
+  return {amount,units,visits,prepared,used,byCount,bySize,...combat}
+}
+
+function direction(s) {
+  const rate=s.used/s.prepared,miss=s.byCount+s.bySize
+  if (miss>=minExtra*windowSize && miss>s.prepared) return rate>=low?1:0
+  if (rate<=low) return -1
+  return rate>=desired && miss>=minExtra*windowSize?1:0
 }
 
 function decide(s) {
   let {amount,units}=s
-  const rate=s.used/s.prepared
-  if (rate<=low) {
+  const change=direction(s)
+  if (change<0) {
     amount=Math.max(minAmount,amount-step)
     units=Math.max(minUnits,units-1)
-  } else if (rate>=desired && s.byCount+s.bySize>=minExtra*windowSize) {
-    if (s.byCount>=windowSize) amount=Math.min(maxAmount,amount+step)
+  } else if (change>0) {
+    if (s.byCount>=windowSize) amount=Math.min(s.combat?combatMax:maxAmount,amount+step)
     if (s.bySize>=windowSize) units=Math.min(maxUnits,units+1)
   }
-  return {amount,units,...reset}
+  return {...s,amount,units,...reset}
 }
 
 export function adjust(state,sample) {

@@ -3,8 +3,10 @@ import {Script} from 'node:vm'
 import assert from 'node:assert/strict'
 import {officialPlugin} from './trial-build.mjs'
 
-export const releaseVersion='1.9.1'
+export const releaseVersion='1.9.2'
 const wifiRule="request if ${assetsPlus} == true && ${wifiPrefetch} == true && ${request.method} == \"GET\" && ${request.header['X-GBF-Plus']} == \"wifi-v1\" && ${url} ~= /^https:\\/\\/(?:gbf\\.game\\.mbga\\.jp|game\\.granbluefantasy\\.jp)(?::443)?\\/favicon\\.ico$/ then script(\"https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Scripts/GBF-Plus-wifi.js?v="+releaseVersion+"\") with timeout=2, tag=\"GBF Plus Wi-Fi\""
+const entryRule=wifiRule.replace('wifiPrefetch','localReport').replace('wifi-v1','entry-v1')
+  .replace('GBF-Plus-wifi.js','GBF-Plus-entry.js').replace('GBF Plus Wi-Fi','GBF Plus Entry')
 const head='<head data-gbf-b3="120">'
 const quote=String.fromCharCode(96)
 const descriptions={
@@ -87,9 +89,20 @@ function expanded(base) {
       'const early=kit?.need?.(key);const entry=(early&&await early)||await read(key);')
     src=replaceOnce(src,'const first = hot.keys().next().value;',
       'const first=kit?.victim?.(hot)??hot.keys().next().value;')
-    return src
+    return instrument(src)
   }
   return officialPlugin(base,decorate)
+}
+
+function instrument(src) {
+  const add=(before,after)=>{src=replaceOnce(src,before,after)}
+  add('runtime?.asset(e);requestTiming(e);','runtime?.asset(e);if(requestTiming(e))kit?.probe?.api(e);')
+  add('||await read(key);','||await read(key);if(entry&&!entry.memory)kit?.probe?.image(1,stamp);')
+  add('info?.headers();','const headAt=performance.now();info?.headers();')
+  add('info?.body(blob.size);','info?.body(blob.size);kit?.probe?.image(2,start,headAt);')
+  add('const link = visual ?', 'const decoding=performance.now();const link = visual ?')
+  add('if(!link){visual.retry', 'if(link)kit?.probe?.image(3,decoding);if(!link){visual.retry')
+  return src
 }
 
 function compile(imports,call) {
@@ -99,6 +112,7 @@ function compile(imports,call) {
   const input=imports+';if(window===window.top&&!window.__gbfImagesBeta){'+
     'try{const kit=window.__gbfPlus16??={};'+call+'}catch{}}'
   const code=execFileSync(binary,args,{input,encoding:'utf8',cwd:new URL('.',import.meta.url)}).trim()
+    .replace(/[$](?=&&)/g,'$ ')
     .replaceAll('join("\\n")','join(String.fromCharCode(10))')
   const unsafe=/[\\\x60\r\n]|\$[0-9{&\x27\x60$]|<\/script/i.exec(code)
   if (unsafe) throw Error('规则中包含特殊字符 '+code.slice(unsafe.index-30,unsafe.index+30))
@@ -119,6 +133,7 @@ function additions(stage) {
   if (stage>=9) {
     scripts.push(['assetsPlus',compile("import {advance} from './plus-advance.mjs'",'advance(kit)')])
     scripts.push(['wifiPrefetch',compile('','kit.wifi=true')])
+    scripts.push(['localReport',compile("import {report} from './plus-local-report.mjs'",'report(kit)')])
   }
   let deps="import {view} from './plus-view.mjs';", tabs=[]
   if (stage>=4) {
@@ -142,6 +157,7 @@ function options(stage) {
   const intro=stage>=8?'按场景自动调节本地预热并统计收益':stage===7?'按场景预热本地图片并统计实际复用':'仅预热本地常用图'
   const lines=['assetsPlus = switch,true,type=boolean,tag=资源缓存增强,desc='+intro+'，复用符合条件的语音、音效和版本化译文。关闭不影响原图库。']
   if (stage>=9) lines.push('wifiPrefetch = switch,true,type=boolean,tag=Wi-Fi 智能预取,desc=需开启资源缓存增强。只在确认连接 Wi-Fi 时提前读取清单中的公开图片，每场景最多 4 张或 2 MiB，整页最多 6 MiB。关闭保留本地预热。')
+  if (stage>=9) lines.push('localReport = switch,false,type=boolean,tag=本机诊断,desc=需资源增强和脚本。进场后仅存最近 5 场计时数字，24 小时后读写清除。探测后若规则突然失效，数字可能随图标请求到达游戏站。')
   const tag=stage>=5?'战斗与掉落统计':'战斗统计'
   if (stage>=4) lines.push('trackRuns = switch,false,type=boolean,tag='+tag+
     ',desc=开启后只读战斗开始和结算，在游戏站点本地保存摘要。最多 180 天或 2 万场，关闭后保留历史。')
@@ -157,7 +173,7 @@ function insert(plugin,scripts) {
   const prefix=boot.split(quote)[0]
   // Loon 每次在同一 head 后插入，最后添加的脚本最先运行。
   const linesAdded=scripts.reverse().map(([option,script])=>{
-    const required=option==='wifiPrefetch'?'$'+'{assetsPlus} == true && ':''
+    const required=['wifiPrefetch','localReport'].includes(option)?'$'+'{assetsPlus} == true && ':''
     const guard='response if '+required+'$'+'{'+option+'} == true && '
     return prefix.replace('response if ',guard)+quote+head+'<script>'+script+'</script>'+quote+')'
   })
@@ -176,7 +192,7 @@ export function buildPlus(base,stage=9) {
   if (stage>=6) body=replaceOnce(body,'关闭仅隐藏浮标，缓存和汉化设置不变。',
     '轻点看详情，拖动贴边并在本站记住位置。关闭仅隐藏悬浮窗。')
   body=insert(body,additions(stage))
-  if (stage>=9) body=replaceOnce(body,'[MitM]','[Script]\n'+wifiRule+'\n\n[MitM]')
+  if (stage>=9) body=replaceOnce(body,'[MitM]','[Script]\n'+wifiRule+'\n'+entryRule+'\n\n[MitM]')
   for (const line of body.split('\n')) assert.ok(Buffer.byteLength(line)<=32766,'单条规则超过 32766 字节')
   return body
 }

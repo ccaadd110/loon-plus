@@ -56,7 +56,10 @@ export function choose(api,options) {
   const bytes=Math.min(smallBudget,options.budget?.bytes??smallBudget)
   const small=take(list.filter(row=>row.size<=maxImage),bytes,limit)
   const sheets=list.filter(row=>row.size>maxImage && row.size<=maxAnimation && row.url.includes('/sp/cjs/'))
-  const large=options.scene==='fight'?take(sheets,animationBudget,2):[]
+  // 热度来自原图库内的实际复用。给前台至少留 1 MiB，仍遵守两张和 1.5 MiB 的双上限。
+  sheets.sort((a,b)=>(b.heat||0)-(a.heat||0)||(b.used||0)-(a.used||0))
+  const room=(api.room?.()??Infinity)-small.reduce((n,r)=>n+r.size,0)-smallBudget
+  const large=options.scene==='fight'?take(sheets,Math.min(room,animationBudget),2):[]
   return {small,large}
 }
 

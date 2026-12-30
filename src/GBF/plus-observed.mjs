@@ -15,13 +15,17 @@ export function normalize(data,accept) {
   for (const item of data.slice(0,capacity)) {
     if (!candidate(item,accept) || rows.has(item.url)) continue
     const {url,score,age,lag}=item
-    rows.set(url,{url,score,age:bounded(age,maxAge),lag:bounded(lag,lagCeiling)})
+    const row={url,score,age:bounded(age,maxAge),lag:bounded(lag,lagCeiling)}
+    if (Number.isInteger(item.recent)) row.recent=bounded(item.recent,7)
+    rows.set(url,row)
   }
   return [...rows.values()]
 }
 
 function priority(row) {
-  return 4*row.score+Math.max(0,6-2*row.age)+Math.floor(row.lag/16)
+  const bits=row.recent||0
+  const repeats=16*(bits&1)+12*((bits>>1)&1)+8*((bits>>2)&1)
+  return repeats+4*row.score+Math.max(0,6-2*row.age)+Math.floor(row.lag/16)
 }
 
 function used(url,previous,delay) {
@@ -31,14 +35,20 @@ function used(url,previous,delay) {
   return {url,score,age:0,lag:delay?bounded(cost,lagCeiling):former}
 }
 
-export function ranked(previous,keys) {
+// 只记录各公共素材最近三次战斗场景是否实际显示，不存副本或战斗编号。
+function mark(row,place,hit) {
+  if (place.name==='fight') row.recent=((place.prior.get(row.url)?.recent||0)*2+hit)&7
+  return row
+}
+export function ranked(previous,keys,name) {
   const old=new Map(previous.map(row=>[row.url,row])),rows=[]
+  const place={name,prior:new Map(old)}
   for (const [url,delay] of keys) {
-    rows.push(used(url,old.get(url),delay))
+    rows.push(mark(used(url,old.get(url),delay),place,1))
     old.delete(url)
   }
   for (const item of old.values()) {
-    if (item.score>1) rows.push({...item,score:item.score-1,age:Math.min(maxAge,item.age+1)})
+    if (item.score>1) rows.push(mark({...item,score:item.score-1,age:Math.min(maxAge,item.age+1)},place,0))
   }
   return rows.sort((a,b)=>priority(b)-priority(a)).slice(0,capacity)
 }
@@ -48,7 +58,7 @@ function weakest(place) {
   if (place.bottom) return place.bottom
   let weight=Infinity, key
   for (const [url,delay] of place.keys) {
-    const value=priority(used(url,place.prior.get(url),delay))
+    const value=priority(mark(used(url,place.prior.get(url),delay),place,1))
     if (value<weight) {weight=value;key=url}
   }
   return place.bottom={weight,key}
@@ -59,7 +69,7 @@ export function collect(place,url,row) {
   const delay=row.memory || row.fresh?0:bounded(row.delay,lagCeiling)
   if (place.keys.size===capacity) {
     const bottom=weakest(place)
-    if (priority(used(url,place.prior.get(url),delay))<=bottom.weight) return
+    if (priority(mark(used(url,place.prior.get(url),delay),place,1))<=bottom.weight) return
     place.keys.delete(bottom.key)
     place.bottom=null
   }

@@ -24,6 +24,9 @@ def read_plugins():
     version, = [line.split("=", 1)[1].strip() for line in gbf.splitlines() if line.startswith("#!version")]
     if gbf.count(f'/Scripts/{gate.name}?v={version}")') != 1 or not gate.read_bytes():
         raise ValueError("请检查 GBF 的 Wi-Fi 许可脚本和版本")
+    entry = scripts / "GBF-Plus-entry.js"
+    if gbf.count(f'/Scripts/{entry.name}?v={version}")') != 1 or not entry.read_bytes():
+        raise ValueError("请检查 GBF 的本机诊断脚本和版本")
     return plugins
 
 
@@ -42,7 +45,7 @@ def main():
         for name, data in plugins.items():
             if archive.read(name) != data:
                 raise ValueError(f"压缩包内版本不一致：{name}")
-    print("PASS: 3 plugins, 3 companion files, archive verified")
+    print("PASS: 3 plugins, 4 companion files, archive verified")
 
 
 if __name__ == "__main__":

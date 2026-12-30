@@ -54,7 +54,7 @@
     }
     const store=tx.objectStore('usage')
     for(const name of Object.keys(labels)){
-      store.put(Array.from({length:24},(_,i)=>({url:key(name,i),score:10})),index(name))
+      store.put(Array.from({length:name==='fight'?40:24},(_,i)=>({url:key(name,i),score:10})),index(name))
     }
     store.put({count:samples.length,bytes,hits:0,reused:0,evicted:0},'total')
     await new Promise((ok,no)=>{tx.oncomplete=ok;tx.onabort=()=>no(tx.error)})
@@ -71,14 +71,14 @@
     const urls=Array.from({length:n},(_,i)=>key(name,i))
     for(let i=0;i<n;i+=10) await Promise.all(urls.slice(i,i+10).map(image))
   }
-  const states={fight:[16,4],home:[12,4],party:[12,5],rescue:[8,3]}
+  const states={fight:[28,4],home:[12,4],party:[12,5],rescue:[8,3]}
   async function verifyStored(round) {
     for(const name of Object.keys(states)) {
       const record=await get(config(name))
-      const [amount,units]=round>=3?states[name]:[12,4]
+      const [amount,units]=round>=3?states[name]:[name==='fight'?24:12,4]
       assert(record?.amount===amount && record.units===units,name+' 档位 '+JSON.stringify(record))
       assert(record.visits===round%3,name+' 已结算次数')
-      const fields='amount,byCount,bySize,prepared,units,used,visits'
+      const fields='amount,byCount,bySize,'+(name==='fight'?'combat,':'')+'prepared,units,used,visits'
       assert(Object.keys(record).sort().join()===fields,'只保留合计数和档位')
       assert(Object.values(record).every(Number.isInteger),'不记录地址或文本')
     }
@@ -100,13 +100,13 @@
     if (name==='party') assert(prepared>0 && prepared<12,'按容量限制')
     else {
       const ids=reads.filter(url=>url.startsWith(base+name+'-')).map(url=>url.slice(base.length+name.length+1,-4))
-      assert(prepared===12,name+' 普通图初始上限 '+prepared+' ID '+ids+' '+body().split('自适应预热').pop().slice(0,166))
+      assert(prepared===(name==='fight'?24:12),name+' 普通图初始上限 '+prepared+' ID '+ids+' '+body().split('自适应预热').pop().slice(0,166))
     }
     return prepared
   }
   async function exercise(name,round) {
     const prepared=await enter(name)
-    const needed={fight:24,home:12,party:24,rescue:4}[name]
+    const needed={fight:36,home:12,party:24,rescue:4}[name]
     await display(name,needed)
     const used=Math.min(needed,prepared),omitted=needed-used
     await until(()=>body().includes('本轮用到 / 预热 '+used+' / '+prepared) &&
@@ -135,10 +135,10 @@
   async function after() {
     await verifyStored(3)
     await openPanel()
-    await until(()=>body().includes('本轮用到 / 预热 0 / 16'),'跨刷新自动增加到 16')
-    assert(count('fight')===16,'实际预热张数')
+    await until(()=>body().includes('本轮用到 / 预热 0 / 28'),'跨刷新自动增加到 28')
+    assert(count('fight')===28,'实际预热张数')
     await display('fight',144)
-    await until(()=>body().includes('本轮用到 / 预热 16 / 16'),'实际命中')
+    await until(()=>body().includes('本轮用到 / 预热 28 / 28'),'实际命中')
     assert(count('fight')===144,'重复读图')
     location.hash='result'
     await until(async()=>(await get(index('fight')))?.length===128,'场景索引扩容')

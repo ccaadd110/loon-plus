@@ -38,6 +38,7 @@ function requestTiming(e) {
   recent.push({ms,type:gameType(path),phases:phases(e)});
   if (recent.length > 20) recent.shift();
   addLive(e,ms);
+  return true;
 }
 function addLive(e,ms) {
   const time=clock();

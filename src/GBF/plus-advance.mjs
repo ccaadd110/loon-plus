@@ -1,3 +1,4 @@
+import {probe} from './plus-entry.mjs'
 import {quota} from './plus-adaptive.mjs'
 import {prediction,choose,protection} from './plus-prediction.mjs'
 import {advanceStats} from './plus-advance-stats.mjs'
@@ -38,12 +39,14 @@ export function finishSoon() {
 // 不读战斗响应，不触发任何操作。未识别、切后台等情况不计为 0 毫秒。
 export function readiness(ctx,complete) {
   const start=performance.now(),{stats,active,refresh}=ctx
+  ctx.probe?.begin(start)
   let timer,done=false
   function finish(value) {
     if (done) return
     done=true
     clearTimeout(timer)
     stats.battle(value)
+    ctx.probe?.end(value,ctx.info?.place.round)
     refresh()
   }
   function poll() {
@@ -91,12 +94,15 @@ export function reclaim(api,stats,sizeInfo) {
 }
 
 // 切页只取消剩余队列，允许已经发出的这一次本地读图入热缓存。
+function space(api,row,source) {
+  return !api.present(row.url) && api.room()-row.size>=(source==='sheet'?1048576:0)
+}
 async function warmOne(ctx,row,source) {
   const {api,retain,stats}=ctx
-  if (api.present(row.url)||row.size>api.room()) return
+  if (!space(api,row,source)) return
   const entry=await api.read(row.url)
-  if (!retain() || api.present(row.url) || !api.valid(entry)) return
-  if (entry.blob.size!==row.size || row.size>api.room()) return
+  if (!retain() || !space(api,row,source) || !api.valid(entry)) return
+  if (entry.blob.size!==row.size) return
   if (!api.remember(row.url,entry)) return
   const ticket=stats.prepare(source,row.url,entry.blob)
   if (source==='next') ticket.goal=ctx.goal
@@ -195,6 +201,7 @@ function events(ctx,net,guard) {
     net.stop('clear')
     guard.clear()
     ctx.stats.reset()
+    ctx.probe.reset()
     if (!ctx.enabled) ctx.stats.data.gate='已关闭'
   }
   // 相同的一次片段跳转可能同时派发 popstate 与 hashchange。只处理一次，避免重复计时。
@@ -206,7 +213,9 @@ function events(ctx,net,guard) {
 function attach(kit,settings) {
   const {api,info,ui,active}=settings
   const stats=advanceStats(),guard=protection(),enabled=!!kit.wifi
-  const ctx={api,info,stats,active,enabled,refresh:ui.refresh,error:ui.error}
+  const send=kit.report?row=>kit.report(row,active):null
+  kit.probe=probe(send,ui.refresh)
+  const ctx={api,info,stats,active,enabled,probe:kit.probe,refresh:ui.refresh,error:ui.error}
   api.claim=stats.claim
   api.reclaim=(size,keep)=>reclaim(api,stats,{size,keep})
   const net=network(ctx,enabled),control=events(ctx,net,guard)
@@ -220,7 +229,7 @@ function attach(kit,settings) {
     return stats.use(key,row)||changed
   }
   function rows() {
-    return [...stats.rows(),'常用小图保护 '+guard.count(api.hot)+' 张 · 上限 64 张 / 8 MiB']
+    return [...stats.rows(),...kit.probe.rows(),'常用小图保护 '+guard.count(api.hot)+' 张 · 上限 64 张 / 8 MiB']
   }
   return {...control,used,rows}
 }

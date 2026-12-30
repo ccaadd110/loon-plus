@@ -74,8 +74,8 @@
     await image(party)
     const saved=await list('fight')
     assert(saved?.length===2 && saved.some(item=>item.url===shared),'学习通用目录')
-    assert(saved.every(row=>Object.keys(row).sort().join()==='age,lag,score,url'),'索引最小化')
-    assert(saved.every(row=>row.age===0 && row.score===2 && row.lag>=0 && row.lag<=96),'索引值范围')
+    assert(saved.every(row=>Object.keys(row).sort().join()==='age,lag,recent,score,url'),'索引最小化')
+    assert(saved.every(row=>row.age===0 && row.recent===1 && row.score===2 && row.lag>=0 && row.lag<=96),'索引值范围')
     assert(!JSON.stringify(saved).includes('11111111111'),'排除战斗编号')
     location.hash='quest/assist'
     window.dispatchEvent(new Event('hashchange'))

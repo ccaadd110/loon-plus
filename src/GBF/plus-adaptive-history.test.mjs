@@ -6,7 +6,7 @@ import {tuning} from './plus-adaptive.mjs'
 function sample(name) {
   const keys=new Map([['img',50],['not-allowed',50]])
   const round={done:true,prepared:12,used:11,byCount:6,bySize:0}
-  return {name,state:tuning(),round,keys}
+  return {name,state:tuning(undefined,name),round,keys}
 }
 test('本地存储暂不可用时只在内存调整，各场景互不串用，清空即复位',async()=>{
   const api={accept:url=>url==='img',db:{transaction(){throw Error('no store')}}}
@@ -20,7 +20,7 @@ test('本地存储暂不可用时只在内存调整，各场景互不串用，�
   assert.equal(true,book.limited())
   assert.deepEqual(['img'],home.images.map(r=>r.url))
   assert.equal(16,home.state.amount)
-  assert.equal(12,(await book.read('fight')).state.amount)
+  assert.equal(24,(await book.read('fight')).state.amount)
   assert.equal(1,(await book.read('fight')).state.visits)
   assert.equal(0,(await book.read('unknown')).images.length)
   book.clear()

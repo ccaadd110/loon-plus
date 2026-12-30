@@ -46,6 +46,9 @@ def build_bili(work):
 def prepare(work):
     for name in ("src", "tests", "Scripts"):
         shutil.copytree(ROOT / name, work / name, ignore=shutil.ignore_patterns("trial"))
+    (work / "tools").mkdir()
+    reader = Path("tools/read-gbf-entry.js")
+    shutil.copyfile(ROOT / reader, work / reader)
     shutil.copyfile(ROOT / "bundle.py", work / "bundle.py")
     (work / "Plugins").mkdir()
     name = "Zhihu-Reader-Plus.lpx"

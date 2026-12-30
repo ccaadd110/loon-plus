@@ -78,6 +78,8 @@ def html_for(mode):
         allow.add("wifiPrefetch")
     if mode in ("sceneSeed", "sceneOff", "adaptSeed", "adaptOff", "planSeed"):
         allow.remove("assetsPlus")
+    if mode == "entry":
+        allow.add("localReport")
     if mode == "sceneHidden":
         allow.remove("showPanel")
     if mode == "off":
@@ -88,6 +90,8 @@ def html_for(mode):
         html = load_rule(html, line, allow)
     setup = (ROOT / "test-plus-setup.js").read_text("utf8")
     checks = (ROOT / "test-plus-dock.js").read_text("utf8") + "\n" + (ROOT / "test-plus-client.js").read_text("utf8")
+    if mode == "entry":
+        checks = (ROOT / "test-plus-entry.js").read_text("utf8")
     if mode.startswith("scene"):
         checks = (ROOT / "test-plus-scene.js").read_text("utf8")
     if mode.startswith("plan"):
@@ -166,6 +170,7 @@ if __name__ == "__main__":
         threading.Thread(target=site.serve_forever, daemon=True).start()
         try:
             suite(("before", "default", "late", "record", "warm", "off", "rollback", "clear", "archive", "limited"))
+            suite(("entry",))
             suite(("metrics",))
             suite(("sceneSeed", "sceneLearn", "sceneOff", "sceneHidden", "sceneSleep", "sceneRepeat", "sceneEmpty"))
             suite(("adaptSeed", "adapt1", "adapt2", "adapt3", "adaptOff", "adaptCheck"))
