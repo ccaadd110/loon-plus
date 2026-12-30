@@ -19,12 +19,12 @@ test('战斗独立起点，迁入旧预算一次，保留原本较高的配置',
   assert.deepEqual(down,tuning(down,'fight'))
   assert.equal(12,tuning({...down,amount:96},'rescue').amount)
 })
-test('日志中 6/12 用到、遗漏 66，优先补量；全错不扩大；战斗不超过 96',()=>{
+test('日志中 6/12 用到、遗漏 66，优先补量；全错回收一档；战斗不超过 96',()=>{
   const log={prepared:12,used:6,byCount:66}
   assert.equal(24,run(start(),log,2).amount)
   assert.equal(28,run(start(),log).amount)
   assert.equal(96,run(start(),log,90).amount)
-  assert.equal(24,run(start(),{...log,used:0}).amount)
+  assert.equal(20,run(start(),{...log,used:0}).amount)
   const full=run(start(),{...log,byCount:0,bySize:66})
   assert.deepEqual([24,5],[full.amount,full.units])
 })

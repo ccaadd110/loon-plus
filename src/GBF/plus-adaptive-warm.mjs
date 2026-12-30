@@ -91,9 +91,22 @@ async function readOne(api,context,row) {
   }
 }
 
+// 战斗每批最多 4 次读图。没有空闲回调的内核使用短定时器让出主线程。
+export function slice(place) {
+  if(place.name!=='fight')return
+  const r=place.round
+  if(!r.reads||r.reads%4||r.lastSlice===r.reads)return
+  r.lastSlice=r.reads
+  r.slices=(r.slices||0)+1
+  if(typeof window==='undefined'||!window.requestIdleCallback)return wait(16)
+  return new Promise(ok=>window.requestIdleCallback(()=>ok(),{timeout:64}))
+}
 export async function serve(api,context,rows) {
   for (const row of rows) {
     if (!api.live() || context.place.round.stopped) break
+    const pause=slice(context.place)
+    if(pause)await pause
+    if(!api.live())break
     await readOne(api,context,row)
   }
 }

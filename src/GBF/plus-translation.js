@@ -5,7 +5,11 @@ function firstStep(fn,sampleFor,sync){
     if(!sample)return Reflect.apply(fn,this,args);
     const start=now();
     try{return Reflect.apply(fn,this,args);}
-    finally{add(sync,Math.max(0,(sample.end??now())-start));}
+    finally{
+      const elapsed=Math.max(0,(sample.end??now())-start);
+      add(sync,elapsed);
+      if(typeof bridge!=='undefined')bridge.trace?.sync(elapsed,sample.end-sample.start);
+    }
   };
 }
 
@@ -34,6 +38,7 @@ function translationMeter(){
     sample.end=end;
     const covered=Math.max(0,Math.min(wall,clock(end)-sample.overlap));
     add(total,wall);
+    if(typeof bridge!=='undefined')bridge.trace?.sync(null,wall);
     add(shared,covered);
     add(rest,wall-covered);
     if(!longest||wall>longest.wall)longest={wall,covered};

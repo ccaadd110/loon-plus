@@ -7,9 +7,9 @@ import {publish} from './plus-local-report.mjs'
 
 const script=readFileSync(new URL('../../Scripts/GBF-Plus-entry.js',import.meta.url),'utf8')
 const url='https://game.granbluefantasy.jp/favicon.ico'
-const sample=Array.from({length:78},(_,i)=>i)
+const sample=Array.from({length:94},(_,i)=>i)
 const live=()=>true
-const headers={'X-GBF-Plus':'entry-v2'}
+const headers={'X-GBF-Plus':'entry-v3'}
 function device() {
   const db=new Map(),seen=[]
   let now=1
@@ -133,4 +133,30 @@ test('20 场统计不计未测，最近秩 P95，兼容 192，隐藏合并标记
   assert.deepEqual({n:20,median:10.5,p95:19},report.summary.ready)
   assert.deepEqual({n:0},report.summary.firstCall)
   assert.equal(null,report.rows[0].firstCall)
+})
+
+test('跨页增量只能补同一个匿名场次，未知、超时或重复修订不影响其他场次',async()=>{
+  const d=device(),row=Array(94).fill(0)
+  const send=(...v)=>publish(d.run,v,live)
+  row.splice(22,3,25,55,1)
+  await publish(d.run,row,live)
+  const all=()=>JSON.parse(d.db.get('GBFPlusEntry193'))
+  await send(25,54,2,3,1,460,460,500)
+  assert.equal(0,all()[0][1][61])
+  await send(25,55,2,3,1,460,460,500)
+  await send(25,55,3,4,2,210,250,711)
+  await send(25,55,2,4,1,500,500,850)
+  d.time(600005)
+  await send(25,55,4,4,1,510,510,960)
+  assert.equal(1,all().length)
+  assert.deepEqual([1,460,460,2,210,250,500,711],all()[0][1].slice(61,69))
+  assert.equal(3,all()[0][1][93])
+})
+test('新版接收器保留旧 78 字段，旧请求不能写入新协议',async()=>{
+  const d=device(),prev=sample.slice(0,78)
+  const send=v=>d.run(url,{headers:{'X-GBF-Plus':v,'X-GBF-Metrics':prev.join(',')}}).text()
+  assert.equal('saved',await send('entry-v2'))
+  assert.equal('skip',await send('entry-v3'))
+  await publish(d.run,sample.map((n,i)=>i===22?130:n),live)
+  assert.deepEqual([78,94],JSON.parse(d.db.get('GBFPlusEntry193')).map(item=>item[1].length))
 })

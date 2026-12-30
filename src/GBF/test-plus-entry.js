@@ -17,7 +17,7 @@
     if(url!=='/favicon.ico')return
     const value=options.headers['X-GBF-Metrics']
     if(value) rows.push(value.split(',').map(Number))
-    const headers={'X-GBF-Plus':'entry-v2'}
+    const headers={'X-GBF-Plus':'entry-v3'}
     return Promise.resolve(new Response(value?'saved':'ready',{headers}))
   }
   async function run() {
@@ -25,6 +25,9 @@
     panel().querySelector('button').click()
     panel().querySelector('.plus-entry').click()
     await wait(()=>body().includes('本机诊断 · 待命'))
+    await sleep(60)
+    const end=performance.now()+120
+    while(performance.now()<end) {} // 仅本地合成测试，模拟主线程停顿
     const img=new Image()
     img.src=location.origin+'/assets/img/sp/probe.png?v='+Date.now()
     await Promise.all([fetch('/probe/game').then(res=>res.text()),img.decode().catch(()=>{})])
@@ -37,8 +40,11 @@
     await wait(()=>body().includes('本机诊断 · 已存入 Loon'))
     check(rows.length===1,'重复发送')
     const [row]=rows
-    check(row.length===78 && row.every(Number.isInteger),'格式错误')
+    check(row.length===94 && row.every(Number.isInteger),'格式错误')
     check(row[0]>100 && row[1]>=1 && row[8]>=1 && row[13]>=1,'进场统计错误 '+row.join(','))
+    check(row[87]>=60&&row[87]<30000&&row[88]>0,'唤醒延迟 '+row.slice(87))
+    check(row[78]===30000&&row[80]===30000,'缺测汉化')
+    check(!!sessionStorage.getItem('gbf-plus-hop-v1'),'未留临时标记')
     verify(row)
     await cycle(row)
   }
@@ -64,5 +70,17 @@
     check(rows.at(-1)[67]<30000&&rows.at(-1)[68]<30000,'缺结算或救援')
     check(mock.errors.length===0,mock.errors.join(' '))
   }
-  run().then(()=>{out.textContent='PASS'},e=>{out.textContent='FAIL '+e.message}).finally(()=>fetch('/done'))
+  async function hop() {
+    await fetch('/result_multi/index').then(r=>r.text())
+    await wait(()=>rows.length===1)
+    check(rows[0].length===8&&rows[0].slice(0,5).join(',')==='51,45,3,3,1','结算关联')
+    location.hash='#quest/assist'
+    await sleep(100)
+    await fetch('/quest/assist').then(r=>r.text())
+    await wait(()=>rows.length===2)
+    check(rows[1].slice(0,5).join(',')==='51,45,4,4,1','救援关联')
+    check(sessionStorage.getItem('gbf-plus-hop-v1')===null,'救援完成后残留')
+  }
+  const start=location.search==='?hop'?hop:run
+  start().then(()=>{out.textContent='PASS'},e=>{out.textContent='FAIL '+e.message}).finally(()=>fetch('/done'))
 }

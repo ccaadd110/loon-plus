@@ -71,7 +71,7 @@
     const urls=Array.from({length:n},(_,i)=>key(name,i))
     for(let i=0;i<n;i+=10) await Promise.all(urls.slice(i,i+10).map(image))
   }
-  const states={fight:[28,4],home:[12,4],party:[12,5],rescue:[8,3]}
+  const states={fight:[32,4],home:[12,4],party:[12,5],rescue:[8,3]}
   async function verifyStored(round) {
     for(const name of Object.keys(states)) {
       const record=await get(config(name))
@@ -135,10 +135,10 @@
   async function after() {
     await verifyStored(3)
     await openPanel()
-    await until(()=>body().includes('本轮用到 / 预热 0 / 28'),'跨刷新自动增加到 28')
-    assert(count('fight')===28,'实际预热张数')
+    await until(()=>body().includes('本轮用到 / 预热 0 / 32'),'跨刷新自动增加到 32')
+    assert(count('fight')===32,'实际预热张数')
     await display('fight',144)
-    await until(()=>body().includes('本轮用到 / 预热 28 / 28'),'实际命中')
+    await until(()=>body().includes('本轮用到 / 预热 32 / 32'),'实际命中')
     assert(count('fight')===144,'重复读图')
     location.hash='result'
     await until(async()=>(await get(index('fight')))?.length===128,'场景索引扩容')

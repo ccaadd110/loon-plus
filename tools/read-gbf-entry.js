@@ -13,12 +13,14 @@
     'attackCount','attackMean','attackMax','skillCount','skillMean','skillMax',
     'resultCount','resultMean','resultMax','rescueCount','rescueMean','rescueMax',
     'resultAfterRoute','rescueAfterRoute','firstKind','startCallAt','startEndAt','beforeSend',
-    'firstOpenAt','docHead','docEnd','installed','afterDocument']
+    'firstOpenAt','docHead','docEnd','installed','afterDocument',
+    'zhResourceEnd','zhLoad','zhWindow','zhAttributed','zhCalls','zhSyncMax','zhWallMax',
+    'interactive','domReady','loopMax','loopSlow','loopFrom','loopTo','deferred','warmSlices','linked']
   function valid(item,size) {
     if (!Array.isArray(item) || !Number.isInteger(item[0])) return false
     if (now<item[0] || now-item[0]>=86400000) return false
     const row=item[1]
-    return Array.isArray(row) && row.length===size &&
+    return Array.isArray(row) && (row.length===size||size===fields.length&&row.length===78) &&
       row.every(n=>Number.isInteger(n)&&n>=0&&n<=30000)
   }
   function read(key,size,count) {
@@ -51,12 +53,12 @@
     const rows=old.concat(fresh).sort((a,b)=>a[0]-b[0]).slice(-20).map(unpack)
     const summary={}
     for(const key of ['ready','docEnd','afterDocument','firstCall','preOther','beforeSend','startCallAt','responseToButton',
-      'attackMean','skillMean','resultMean','rescueMean','resultAfterRoute','rescueAfterRoute']){
+      'attackMean','loopMax','zhWindow','zhSyncMax','skillMean','resultMean','rescueMean','resultAfterRoute','rescueAfterRoute']){
       summary[key]=metrics(rows,key)
     }
     return {summary,rows}
   }
-  try {console.log('GBF193 '+JSON.stringify(report()))}
-  catch {console.log('GBF193 unavailable')}
+  try {console.log('GBF194 '+JSON.stringify(report()))}
+  catch {console.log('GBF194 unavailable')}
   $done({})
 }

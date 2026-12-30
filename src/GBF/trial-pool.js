@@ -97,6 +97,7 @@ window.__gbfPool4 = function(options) {
   async function start() {
     timer=null;
     if (!conn() || document.hidden || busy || changing) return;
+    if(!off&&options.hold?.()){timer=setTimeout(start,200);return;}
     busy=true;
     dirty=false;
     try { await process(stamp); } catch { failed(); }

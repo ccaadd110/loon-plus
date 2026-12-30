@@ -1,4 +1,5 @@
 import {ms,phase,resource,phases,cycle} from './plus-phases.mjs'
+import {startup,delays,blocked,translated,startupNumbers} from './plus-startup.mjs'
 import {sceneOf} from './plus-scene.mjs'
 
 const clock=()=>performance.now()
@@ -51,6 +52,7 @@ function freeze(s) {
   if(s.warm)return
   const r=s.round||{}
   s.warm=[ms(Math.min(duration,clock()-s.end)),r.prepared||0,r.used||0,(r.byCount||0)+(r.bySize||0)]
+  s.slices=s.round?.slices
   s.round=null
   clearTimeout(s.timer)
 }
@@ -60,7 +62,9 @@ function save(s) {
   if(s.closed||!s.write||s.revision>=29999)return
   const {intro,tail}=phases(s,s.end)
   const warm=s.warm||[0,...s.base.slice(18,21)]
-  s.write([...s.base,...s.id,++s.revision,...intro,...warm,...s.stats.numbers(),...tail])
+  const row=[...s.base,...s.id,++s.revision,...intro,...warm,...s.stats.numbers(),...tail,...startupNumbers(s)]
+  s.hop?.remember(row,row[64]?4:row[61]?3:2)
+  s.write(row)
 }
 function queue(s,urgent) {
   if(!s.write||s.closed)return
@@ -70,6 +74,7 @@ function queue(s,urgent) {
 }
 function ready(s,data) {
   if(!s||s.closed||s.write||s.candidate||s.probe===undefined)return
+  clearTimeout(s.poll)
   s.end=clock()
   s.calls=s.calls.map(c=>({...c}))
   if(s.source===1&&!s.rows.some(r=>r.kind==='document'))documentTiming(s)
@@ -95,7 +100,13 @@ function stale(s) {
   return clock()-s.marks[1]>duration
 }
 function hooks(state) {
+  const flushZh=startup(state,observe)
   const take=observe('resource',e=>{
+    if(state.hop?.active()){
+      const item=resource(e,location.origin)
+      if(item)state.hop.record(item)
+      return
+    }
     const s=state.current
     if(!s||s.closed||stale(s))return
     const row=resource(e,location.origin)
@@ -108,7 +119,7 @@ function hooks(state) {
     if(s&&!s.write&&!stale(s))collect(s,'rows',{kind:'task',from:e.startTime,to:e.startTime+e.duration})
   })
   state.tasks=!!tasks
-  state.flush=()=>{take?.();tasks?.()}
+  state.flush=()=>{take?.();tasks?.();flushZh?.()}
 }
 function fresh(begin) {
   return {begin,calls:[],rows:[],lost:0,marks:[],stats:cycle()}
@@ -127,6 +138,10 @@ function start(state,initial) {
   const s=tap?prior:fresh(route)
   if(!tap)close(state)
   state.current=Object.assign(s,{candidate:false,route,tasks:state.tasks,source:initial?1:tap?2:3})
+  state.hop?.stop()
+  s.hop=state.hop
+  s.doc=state.doc
+  delays(s)
   if(initial)documentTiming(s)
   watch(s)
 }
@@ -134,6 +149,7 @@ function close(state,discard=false) {
   const s=state.current
   if(!s)return
   clearTimeout(s.timer)
+  clearTimeout(s.poll)
   if(discard){clearTimeout(s.pending);s.pending=null}
   if(!discard&&s.write&&!s.warm){freeze(s);save(s)}
   else if(s.pending)save(s)
@@ -145,9 +161,18 @@ function navigate(state,initial=false) {
   const scene=sceneOf(location.hash)
   if(scene==='fight'&&!document.hidden)return start(state,initial)
   const s=state.current
-  if(!s?.write)return close(state)
+  if(!s?.write){
+    close(state)
+    return state.hop?.resume(location.hash,initial?0:clock())
+  }
+  return nextStage(state,s,scene)
+}
+function nextStage(state,s,scene) {
   const index=finish.test(location.hash)?0:scene==='rescue'?1:-1
-  if(index<0 || s.marks[index]!==undefined)return close(state)
+  if(index<0||s.marks[index]!==undefined){
+    close(state)
+    return state.hop?.stop()
+  }
   freeze(s)
   s.marks[index]=clock()
   save(s)
@@ -171,7 +196,7 @@ function listen(state) {
   window.addEventListener('pagehide',()=>close(state),true)
 }
 export function timeline(kit) {
-  const state={}
+  const state={hop:kit.hop}
   hooks(state)
   listen(state)
   navigate(state,true)
@@ -189,5 +214,8 @@ export function timeline(kit) {
     state.flush()
     ready(state.current,data)
   }
-  kit.timeline={phase,sent,begin,finish,reset:()=>close(state,true)}
+  kit.timeline={phase,sent,begin,finish,reset:()=>close(state,true),
+    hold:()=>blocked(state.current,clock()),
+    sync:(sync,total)=>translated(state.current,sync,total),
+    clear:()=>state.hop?.stop()}
 }

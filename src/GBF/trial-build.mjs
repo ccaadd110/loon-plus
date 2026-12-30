@@ -148,7 +148,7 @@ function monitor(stable) {
     const errors=watchErrors(()=>ux,trace);
     window.__gbfUX7Start=init=>{
       delete window.__gbfUX7Start;
-      try { ux=init({update,kindOf:errors.kindOf}); } catch {}
+      try { ux=init({update,kindOf:errors.kindOf,trace}); } catch {}
     };
     document.addEventListener('DOMContentLoaded',()=>{delete window.__gbfUX7Start;},{once:true});
     return {requestTiming,resetTiming(){errors.reset();ux?.reset();resetTiming()},

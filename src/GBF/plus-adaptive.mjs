@@ -28,8 +28,20 @@ export function tuning(state,name) {
   return {amount,units,visits,prepared,used,byCount,bySize,...combat}
 }
 
+// 战斗持续高复用且因条数遗漏明显时加两档，低复用时即使遗漏多也缩减一档。
+function combatStep(s) {
+  if(!s.combat||s.used*4<s.prepared*3)return step
+  if(s.byCount<Math.max(windowSize*minExtra,s.prepared/2))return step
+  return step*2
+}
+function combatRate(s,rate,miss) {
+  if(rate<0.3&&s.amount>=24)return -1
+  if(rate>=0.6&&miss>=Math.max(minExtra*windowSize,s.prepared/2))return 1
+}
 function direction(s) {
   const rate=s.used/s.prepared,miss=s.byCount+s.bySize
+  const decision=s.combat?combatRate(s,rate,miss):undefined
+  if(decision)return decision
   if (miss>=minExtra*windowSize && miss>s.prepared) return rate>=low?1:0
   if (rate<=low) return -1
   return rate>=desired && miss>=minExtra*windowSize?1:0
@@ -42,7 +54,7 @@ function decide(s) {
     amount=Math.max(minAmount,amount-step)
     units=Math.max(minUnits,units-1)
   } else if (change>0) {
-    if (s.byCount>=windowSize) amount=Math.min(s.combat?combatMax:maxAmount,amount+step)
+    if (s.byCount>=windowSize) amount=Math.min(s.combat?combatMax:maxAmount,amount+combatStep(s))
     if (s.bySize>=windowSize) units=Math.min(maxUnits,units+1)
   }
   return {...s,amount,units,...reset}
