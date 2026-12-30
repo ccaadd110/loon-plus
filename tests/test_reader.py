@@ -28,17 +28,17 @@ def test_scope():
     assert lines[1].startswith("#!icon = https://is1-ssl.mzstatic.com/image/thumb/")
     assert lines[1].endswith("/512x512bb.jpg")
     assert lines[2].startswith("#!desc = ")
-    assert lines[3] == "#!version = 0.5.0"
+    assert lines[3] == "#!version = 0.6.0"
     assert re.findall(r"^(\w+) = switch,true,type=boolean,", plugin, re.M) == [
         "skipLaunch", "skipFeed", "skipNextAds", "skipBottom"
     ]
-    assert len(rules) == 5
+    assert len(rules) == 23
     assert plugin.split("[MITM]")[1].strip() == "hostname = api.zhihu.com"
     for endpoint in ("launch_v2", "real_time_launch_v2", "banners_v3/app_topstory_banner"):
         assert matches(base + "commercial_api/" + endpoint + "?v=1") == [0]
     for path in ("topstory/recommend", "topstory/recommend_v2"):
-        assert matches(base + path + "/") == [1]
-        assert matches(base + path + "?cursor=abc") == [1]
+        assert matches(base + path + "/") == [1, 5, 20]
+        assert matches(base + path + "?cursor=abc") == [1, 5, 20]
     for path in ("next-bff", "next-data", "next-render"):
         assert matches(base + path + "?cursor=abc") == [2]
     for path in ("questions/42/feeds", "questions/42/answers", "v4/questions/42/answers"):
@@ -47,7 +47,7 @@ def test_scope():
         "next-bff/other", "next-data-v2", "questions/x/feeds", "questions/42/answers/7",
         "v4/questions/42", "answers/42", "answers/42/recommendations",
         "v5.1/topics/answer/42/relation", "topstory/recommend/next",
-        "commercial_api/launch_v2_more", "account/login", "comment_v5/answers/42/list-headers",
+        "commercial_api/launch_v2_more", "account/login", "comment_v5/answers/42/root_comment",
     ):
         assert not matches(base + path + "?cursor=abc")
     assert not matches("https://www.zhihu.com/appview/v2/answer/42")
@@ -108,8 +108,8 @@ def test_bottom():
     root = base + "commercial_api/"
     assert 'skipBottom} == true' in rules[4] and 'response.status} == 200' in rules[4]
     for suffix in ("", "/", "?x=1"):
-        assert matches(root + "answer/42/bottom-v2" + suffix) == [4]
-    for path in ("article/42/bottom-v2", "answer/x/bottom-v2", "answer/42/bottom-v2/other",
+        assert matches(root + "answer/42/bottom-v2" + suffix) == [4, 6]
+    for path in ("article/42/bottom-v2/extra", "answer/x/bottom-v2", "answer/42/bottom-v2/other",
                  "answer/42/bottom-v21", "answer/42/comments"):
         assert not matches(root + path)
     assert not matches("https://www.zhihu.com/api/v4/answers/1/recommendations")

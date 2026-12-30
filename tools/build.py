@@ -56,7 +56,7 @@ def prepare(work):
 
 def validate(work):
     jq = os.environ.get("JQ_BINARY_PATH", "jq")
-    for test in ["test_plus.py", "test_catalog.py", "test_feed.py", "test_reader.py"]:
+    for test in ["test_plus.py", "test_catalog.py", "test_feed.py", "test_reader.py", "test_reader_groups.py"]:
         run(work, sys.executable, "-I", "-B", "-X", "utf8", "tests/" + test, jq)
     run(work, "node", "tests/test_video.cjs")
     run(work, "node", "tests/test_video_routes.cjs")
