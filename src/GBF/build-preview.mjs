@@ -2,20 +2,16 @@
 import {execFileSync} from 'node:child_process'
 import {mkdirSync,readFileSync,writeFileSync,existsSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {officialPlugin} from './trial-build.mjs'
+import {buildPlus} from './plus-build.mjs'
 
-const version='1.2.1-beta.7'
+const version='1.6.0'
 const dir=new URL('trial/'+version+'/',import.meta.url)
 const target=new URL('GBF-SkyLeap-ZH.lpx',dir)
 const base=execFileSync(process.execPath,['build-cache.mjs','--release','--test-base'],{
   cwd:new URL('.',import.meta.url),encoding:'utf8'
 })
-function replaceOnce(text,from,to){
-  assert.equal(text.split(from).length,2,from)
-  return text.replace(from,to)
-}
-const labeled=replaceOnce(officialPlugin(base),'1.2.0 正式',version+' 测试')
-const output=replaceOnce(labeled,'#!version = 1.2.0','#!version = '+version)
+const output=buildPlus(base)
+assert.ok(output.includes('#!version = '+version))
 assert.ok(output.split('\n').every(line=>Buffer.byteLength(line)<=32766))
 assert.ok(output.includes('常用图 ')&&output.includes('CSS 本地读取 '))
 assert.ok(output.includes('副本重绑')&&output.includes('原图恢复'))

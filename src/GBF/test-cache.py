@@ -11,9 +11,7 @@ from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 root = pathlib.Path(__file__).resolve().parent
-source = (root / 'GBF-Cache-Beta.lpx').read_text(encoding='utf8')
 cdn = 'https://prd-game-a-granbluefantasy.akamaized.net'
-head = source.split(chr(96))[1]
 counts = Counter()
 done = threading.Event()
 
@@ -232,7 +230,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path.startswith('/?'):
             host = 'http://127.0.0.1:' + str(self.server.server_port)
-            template = head.replace(cdn, host)
+            source = (root / 'GBF-Cache-Beta.lpx').read_text(encoding='utf8')
+            template = source.split(chr(96))[1].replace(cdn, host)
             if self.path.startswith('/?mb-'):
                 mobile = (root / 'GBF-Cache-Measure-Mobage.lpx').read_text(encoding='utf8')
                 template = mobile.split(chr(96))[1].replace('gbf.game.mbga.jp', '127.0.0.1')

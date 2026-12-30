@@ -3,15 +3,16 @@ import subprocess
 import sys
 from pathlib import Path
 import time
-stable='--stable' in sys.argv
+plus='--plus' in sys.argv
+stable=plus or '--stable' in sys.argv
 root=Path(__file__).resolve().parent
 
 def fixtures():
     # 仅在内存中生成测试输入，不依赖本机保留的历史安装包。
     args=['node','build-cache.mjs','--release','--test-base']
     base=subprocess.check_output(args,cwd=root,encoding='utf8')
-    source="import {trialPlugin} from './trial-build.mjs';process.stdout.write(trialPlugin())"
-    trial=subprocess.check_output(['node','--input-type=module','-e',source],cwd=root,encoding='utf8')
+    source="import {trialPlugin} from './trial-build.mjs';import fs from 'node:fs';process.stdout.write(trialPlugin(fs.readFileSync(0,'utf8')))"
+    trial=subprocess.check_output(['node','--input-type=module','-e',source],input=base,cwd=root,encoding='utf8')
     return base,trial
 
 older='trial/GBF-B3-Trial-1.2.0-beta.4.lpx'
@@ -26,7 +27,7 @@ def choose(phase,mob,read,trial,old):
         return [trial,old]
     if not stable:
         return [old,trial]
-    full=read('release/GBF-SkyLeap-ZH.lpx')
+    full=read('../../Plugins/GBF-SkyLeap-ZH.lpx' if plus else 'release/GBF-SkyLeap-ZH.lpx')
     if phase=='hidden':
         full='\n'.join(s for s in full.splitlines() if 'showPanel}' not in s)
     return [full]
@@ -79,7 +80,8 @@ def diagnose(hooks,phase,mob):
     if phase=='hidden':
         return hooks.replace('async function test(){','async function test(){'+hidden)
     if phase not in ('warm','reopen'):return hooks
-    hooks=hooks.replace('1.2.0-beta.7','1.2.0 正式').replace("phase==='warm'","true")
+    version='1.6.0 正式' if plus else '1.2.0 正式'
+    hooks=hooks.replace('1.2.0-beta.7',version).replace("phase==='warm'","true")
     hooks=hooks.replace('async function test(){',network+'async function test(){')
     hooks=hooks.replace('await testMonitor(shadow,info);','await errors(shadow,info);await testMonitor(shadow,info);')
     if phase=='warm':hooks=hooks.replace('await rollbackPool(shadow,info);','')

@@ -158,13 +158,13 @@ function monitor(stable) {
     'ux?.request(e.startTime,e.duration,gameType(path));recent.push({ms,'):code
   return 'window.__gbfTime6=(getSpeed,update)=>{\n'+source+'\n'+result+'};'
 }
-export function trialPlugin(base=read('release/GBF-SkyLeap-ZH.lpx'),stable=false) {
+export function trialPlugin(base=read('release/GBF-SkyLeap-ZH.lpx'),stable=false,decorate=code=>code) {
   const release=base.split('\n')
   const injection=release.find(s=>s.includes('gbf-images-beta-v2'))
   const page=injection.split(quote)[0]
   assert.ok(page.endsWith('response.body.replace(/<head>/i, '))
   const head=stable?'<head data-gbf-b3="120">':'<head data-gbf-trial="12">'
-  const script=head+'<script>'+minify(client(stable))+'</script>'
+  const script=head+'<script>'+minify(decorate(client(stable)))+'</script>'
   const helper=patch(read('trial-pool.js'),'/* pool-idb */',read('trial-pool-idb.js'))
   const hook=page.replace('/<head>/i','/'+head+'/i')
   let engine=patch(helper,'/* pool-buckets */',read('trial-buckets.js'))
@@ -200,8 +200,8 @@ function translationSwitch(base) {
   }
   return text
 }
-export function officialPlugin(base) {
-  const [main,boot,...headers]=trialPlugin(base,true).split('\n').filter(r=>r.startsWith('response if '))
+export function officialPlugin(base,decorate) {
+  const [main,boot,...headers]=trialPlugin(base,true,decorate).split('\n').filter(r=>r.startsWith('response if '))
   const lines=translationSwitch(base).split('\n')
   const marker=lines.find(line=>line.includes('id="gbf-b3-display"'))
   // 原面板标记在两个引导脚本后解析，关闭开关时不注入额外监测。

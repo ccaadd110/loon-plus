@@ -1,0 +1,92 @@
+import {el,btn,skin,note,confirmClear} from './plus-ui.mjs'
+
+const names={assets:'资源',runs:'战绩',drops:'掉落',map:'地图'}
+function disabled(container,text) {
+  container.append(el('div',text+'已关闭','hero'),note('到 Loon → GBF Plus 打开「'+text+'」，再完整刷新游戏页。'))
+}
+
+async function assets(ctx,container) {
+  const {kit}=ctx
+  if (!kit.usage) return disabled(container,'资源缓存增强')
+  const rows=kit.assetRows()
+  container.append(el('b',rows[0]))
+  for (const text of rows.slice(1)) container.append(el('div',text))
+  container.append(el('h3','本地文件'))
+  try {
+    for (const text of await kit.usage()) container.append(el('div',text))
+  } catch {container.append(note('没有读到资源库，原始请求仍可继续。'))}
+  container.append(note('只复用已访问过的语音、音效和带版本的译文。预热只读本地图片。'),
+    confirmClear('清除语音、音效和译文缓存',kit.clearAssets,()=>ctx.change({})),
+    note('保留 B3 图库、去重数据、汉化设置和战绩。'))
+}
+
+function layout(api,pages,change) {
+  const panel=el('section',null,'plus'), header=el('header')
+  const row=el('div',null,'row'), tabs=el('div',null,'tabs')
+  const buttons={}
+  function back() { panel.hidden=true;api.details.hidden=false }
+  function dismiss() { panel.hidden=true }
+  function show() {
+    api.details.hidden=true
+    panel.hidden=false
+    change({})
+  }
+  row.append(el('b','GBF Plus'),btn('刷新',()=>change({})),btn('返回',back))
+  for (const page of pages) {
+    buttons[page]=btn(names[page],()=>change({page}))
+    tabs.append(buttons[page])
+  }
+  header.append(row,tabs)
+  const main=el('div',null,'body')
+  panel.append(header,main)
+  panel.hidden=true
+  const entry=pages.map(key=>names[key]).join(' · ')+'  ›'
+  api.nav.after(btn(entry,show,'plus-entry'))
+  api.shadow.append(skin(),panel)
+  api.tab.addEventListener('click',dismiss,true)
+  panel.addEventListener('click',e=>e.stopPropagation())
+  return {panel,buttons,main}
+}
+
+function disabledReason(page,kit) {
+  if (page==='map' && !kit.map) return '肉鸽地图辅助'
+  if ((page==='runs'||page==='drops') && !kit.battle) return '战斗与掉落统计'
+}
+
+function mount(kit,display,api) {
+  const state={page:'assets',unit:'day',offset:0,filter:'',avoid:true}
+  const ui=layout(api,Object.keys(display),change)
+  const ctx={kit,state,change}
+  let serial=0, timer
+  function change(patch) {
+    Object.assign(state,patch)
+    ui.panel.scrollTop=0
+    render()
+  }
+  async function render() {
+    if (ui.panel.hidden) return
+    const {page}=state, request=++serial
+    for (const [id,b] of Object.entries(ui.buttons)) b.className=id===page?'active':''
+    const result=el('div')
+    if (ui.main.dataset.page!==page) {
+      ui.main.dataset.page=page
+      ui.main.replaceChildren(note('读取中…'))
+    }
+    try {
+      const name=disabledReason(page,kit)
+      if (name) disabled(result,name)
+      else await display[page](ctx,result)
+    } catch {result.replaceChildren(note('暂时无法读取，请稍后刷新。游戏可继续使用。'))}
+    if (request===serial && !ui.panel.hidden) ui.main.replaceChildren(result)
+  }
+  kit.notify=area=>{
+    const target=state.page==='drops'?'runs':state.page
+    if (ui.panel.hidden || target!==area) return
+    clearTimeout(timer)
+    timer=setTimeout(render,180)
+  }
+}
+
+export function view(kit,overrides) {
+  kit.attach=api=>mount(kit,{assets,...overrides},api)
+}

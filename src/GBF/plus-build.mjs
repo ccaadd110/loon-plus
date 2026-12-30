@@ -1,0 +1,115 @@
+import {execFileSync} from 'node:child_process'
+import {Script} from 'node:vm'
+import assert from 'node:assert/strict'
+import {officialPlugin} from './trial-build.mjs'
+
+const head='<head data-gbf-b3="120">'
+const quote=String.fromCharCode(96)
+const descriptions={
+  3:'提供简体中文汉化、图片去重、语音音效与译文缓存、性能监控。',
+  4:'提供汉化、资源缓存与性能监控，可选本机战斗记录。',
+  5:'提供汉化、资源缓存与性能监控，可选本机战绩和掉落报表。',
+  6:'提供汉化、资源缓存与性能监控。战斗与掉落统计、肉鸽地图辅助均可选，默认关闭。'
+}
+
+function replaceOnce(text,from,to) {
+  assert.equal(text.split(from).length,2,'GBF Plus 构建锚点 '+from.slice(0,80))
+  return text.replace(from,()=>to)
+}
+
+// 前台图片最多等待原先的 1 秒。后台样式表可以继续等打开成功，避免慢启动时漏读整批。
+function waitForSheets(source) {
+  const lookup='async function loadSheets() {\n  const id = epoch;\n  if (!db) await ready;'
+  let code=replaceOnce(source,lookup,lookup.replace('await ready','await sheetReady'))
+  code=replaceOnce(code,'let finishOpen;','let finishOpen,signalSheet;const sheetReady=new Promise(ok=>{signalSheet=ok});')
+  code=replaceOnce(code,'db = req.result;','db = req.result;signalSheet();')
+  code=replaceOnce(code,"state = '存储不可用'; finishOpen();","state = '存储不可用'; signalSheet();finishOpen();")
+  return replaceOnce(code,"state = '功能受限'; finishOpen();","state = '功能受限'; signalSheet();finishOpen();")
+}
+
+// 旧版本测试使用原入口。新构建不改变旧图库格式和去重实现。
+export function connect(code) {
+  const start='window.__gbfImagesBeta=true;'
+  const warm='runtime?.markDb();'
+  const panel='shadow.append(style, tab, details);'
+  const overview='function overview() {\n  return ['
+  code=waitForSheets(code)
+  code=replaceOnce(code,start,start+'const kit=window.__gbfPlus16;delete window.__gbfPlus16;')
+  code=replaceOnce(code,warm,warm+
+    'const epoch=generation;runtime?.afterLoad(()=>{try{kit?.warm?.({db,live:()=>db&&!bypass&&epoch===generation,'+
+    'valid:usable,present:key=>hot.has(key)||pending.has(key)||!target(key),read:key=>pictureAt(key,false),remember})}catch{}});')
+  code=replaceOnce(code,panel,panel+'try{kit?.attach?.({shadow,details,nav,tab})}catch{}')
+  return replaceOnce(code,overview,overview+'...(kit?.assetRows?.()||[]),')
+}
+
+function compile(imports,call) {
+  const binary=process.env.ESBUILD_BINARY_PATH || 'esbuild'
+  const args=['--bundle','--format=iife','--minify','--target=safari15','--charset=utf8',
+    '--supported:template-literal=false','--legal-comments=none']
+  const input=imports+';if(window===window.top&&!window.__gbfImagesBeta){'+
+    'try{const kit=window.__gbfPlus16??={};'+call+'}catch{}}'
+  const code=execFileSync(binary,args,{input,encoding:'utf8',cwd:new URL('.',import.meta.url)}).trim()
+    .replaceAll('join("\\n")','join(String.fromCharCode(10))')
+  const unsafe=/[\\\x60\r\n]|\$[0-9{&\x27\x60$]|<\/script/i.exec(code)
+  if (unsafe) throw Error('规则中包含特殊字符 '+code.slice(unsafe.index-30,unsafe.index+30))
+  new Script(code)
+  return code
+}
+
+function additions(stage) {
+  const assets=compile("import {resources} from './plus-resources.mjs'",'resources(kit)')
+  const scripts=[['assetsPlus',assets]]
+  let deps="import {view} from './plus-view.mjs';", tabs=[]
+  if (stage>=4) {
+    const loot=stage>=5
+    const imports="import {battles} from './plus-battle.mjs';"+(loot?"import * as loot from './plus-drops.mjs'":"")
+    scripts.push(['trackRuns',compile(imports,loot?'battles(kit,loot)':'battles(kit)')])
+    deps+="import {records} from './plus-record-view.mjs';"
+    tabs.push('runs:records')
+    if (loot) tabs.push('drops:records')
+  }
+  if (stage>=6) {
+    scripts.push(['mapGuide',compile("import {guide} from './plus-map.mjs'",'guide(kit)')])
+    deps+="import {mapView} from './plus-map-view.mjs';"
+    tabs.push('map:mapView')
+  }
+  scripts.push(['showPanel',compile(deps,'view(kit,{'+tabs.join(',')+'})')])
+  return scripts
+}
+
+function options(stage) {
+  const lines=['assetsPlus = switch,true,type=boolean,tag=资源缓存增强,desc=仅预热本地常用图，复用符合条件的语音、音效和版本化译文。关闭不影响原图库。']
+  const tag=stage>=5?'战斗与掉落统计':'战斗统计'
+  if (stage>=4) lines.push('trackRuns = switch,false,type=boolean,tag='+tag+
+    ',desc=开启后只读战斗开始和结算，在游戏站点本地保存摘要。最多 180 天或 2 万场，关闭后保留历史。')
+  if (stage>=6) lines.push('mapGuide = switch,false,type=boolean,tag=肉鸽地图辅助,desc=实验功能。只读当前地下城地图，显示已知连线和建议路线，不执行移动。')
+  return lines
+}
+
+function insert(plugin,scripts) {
+  const marker='response.body.replace(/'+head+'/i, '
+  const lines=plugin.split('\n')
+  const boot=lines.find(line=>line.includes(marker))
+  assert.ok(boot && boot.startsWith('response if '))
+  const prefix=boot.split(quote)[0]
+  // Loon 每次在同一 head 后插入，最后添加的脚本最先运行。
+  const linesAdded=scripts.reverse().map(([option,script])=>{
+    const guard='response if $'+'{'+option+'} == true && '
+    return prefix.replace('response if ',guard)+quote+head+'<script>'+script+'</script>'+quote+')'
+  })
+  return replaceOnce(plugin,boot,[boot,...linesAdded].join('\n'))
+}
+
+export function buildPlus(base,stage=6) {
+  assert.ok([3,4,5,6].includes(stage))
+  const version='1.'+stage+'.0'
+  let body=officialPlugin(base,connect)
+  body=replaceOnce(body,'#!version = 1.2.0','#!version = '+version)
+  body=replaceOnce(body,'1.2.0 正式',version+' 正式')
+  body=replaceOnce(body,body.split('\n').find(line=>line.startsWith('#!desc = ')),
+    '#!desc = 碧蓝幻想增强插件。'+descriptions[stage])
+  body=replaceOnce(body,'\n\n[Rewrite]','\n'+options(stage).join('\n')+'\n\n[Rewrite]')
+  body=insert(body,additions(stage))
+  for (const line of body.split('\n')) assert.ok(Buffer.byteLength(line)<=32766,'单条规则超过 32766 字节')
+  return body
+}

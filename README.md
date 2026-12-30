@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | Bilibili 去广告 Plus | 0.3.2 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FBilibili-Plus.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/Bilibili-Plus.lpx) | 19 项独立开关，覆盖开屏、推荐、暂停、评论、动态、搜索、直播、会员推广、追番与影视页等 |
 | 知乎去广告 Plus | 0.6.0 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FZhihu-Reader-Plus.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/Zhihu-Reader-Plus.lpx) | 6 个分组开关，覆盖开屏、推荐、关注、热榜、搜索、翻页、正文底部和评论区 |
-| GBF Plus | 1.2.1-beta.7 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FGBF-SkyLeap-ZH.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/GBF-SkyLeap-ZH.lpx) | SkyLeap 简体中文、图片缓存与去重、接口诊断，汉化与浮标分别可开关 |
+| GBF Plus | 1.6.0 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FGBF-SkyLeap-ZH.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/GBF-SkyLeap-ZH.lpx) | SkyLeap 汉化、图片去重、资源缓存与性能监控，可选本机战绩、掉落报表和地图辅助 |
 
 ## 安装和迁移
 
@@ -46,7 +46,21 @@ GBF 属于非官方测试插件。启用汉化时，第三方脚本可访问游�
 
 19 项过滤默认开启，在插件详情中分别调整。升级后请退出旧播放页再打开。过滤「播放过程推广素材」处理视频进度中的推广，「播放页广告素材」仅处理素材接口。追番和影视各有开关，按广告标记和商业跳转过滤，保留普通卡片。关闭某一开关只停用对应过滤，主机解密范围保持不变。需要停止该插件的全部处理时，请停用插件。
 
-### GBF Plus 性能监测
+### GBF Plus 1.6.0
+
+更新订阅后，在 SkyLeap 完整刷新游戏首页。点悬浮窗，打开「资源 · 战绩 · 掉落 · 地图」。设置变更需要重新加载游戏页，旧标签里的脚本会继续运行到该页面关闭或刷新。
+
+| 功能 | 默认 | 用法 |
+| --- | --- | --- |
+| 启用简体中文汉化 | 开 | 沿用带完整性校验的 BLHXFY 2.9.5 |
+| 显示性能监控悬浮窗 | 开 | 查看诊断和增强面板，隐藏后不改变其他开关 |
+| 资源缓存增强 | 开 | 空闲时预热常用图片，仅复用符合条件的语音、音效和版本化译文 |
+| 战斗与掉落统计 | **关** | 开启后显示按日、按月、按副本的战绩和稀有掉落 |
+| 肉鸽地图辅助 | **关** | 实验功能。打开地图后选目标，查看已知连线上的最少步数和下一步 |
+
+新增的战斗和地图功能只在开启时读取对应的游戏响应。战绩保存在该游戏域名下，地图只在当前页面内存中显示。请先了解[记录范围、清理、回退和实测方法](src/GBF/README.md)。插件不代替玩家操作。
+
+#### 性能监测
 
 打开「显示性能监控悬浮窗」，完整刷新游戏，点「图 · 动」进入「诊断」。点「开始对比」清零本轮统计，再点击救援、进入战斗或返回主页。整页导航和页内路由分开统计。
 
