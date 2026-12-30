@@ -41,6 +41,9 @@
       headers:{'content-type':voice?'audio/mpeg':'text/csv','cache-control':'public,max-age=600'}
     })
     Object.defineProperty(response,'url',{value:url})
+    if (location.search==='?metrics' && url===fixture.zh) {
+      return new Promise(ok=>setTimeout(()=>ok(response),65))
+    }
     return Promise.resolve(response)
   }
 })()

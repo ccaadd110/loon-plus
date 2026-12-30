@@ -61,3 +61,30 @@ test('重复图片按字节内容分组，排除相同尺寸不同内容，只�
   }
   assert.deepEqual(scan,{groups:3,copies:4,bytes:13})
 })
+
+test('浮标只看 30 秒内最后五次的中位，慢请求保留八秒，空闲后自行清除',()=>{
+  let time=0,alarm
+  const api=runInNewContext(moduleCode('trial-timing.js')+
+    ';({requestTiming,latencyRows,latencyLabel,resetTiming})',{
+    location:{origin},speed:{api:[0,0]},update(){},URL,performance:{now:()=>time},
+    setTimeout(fn,delay){alarm={fn,at:time+delay};return 1},clearTimeout(){alarm=null}
+  })
+  const advance=t=>{time=t;while(alarm&&alarm.at<=t){const a=alarm;alarm=null;a.fn()}}
+  for(const ms of [2000,450,600,520,490,180])api.requestTiming(event('/raid',ms))
+  assert.match(api.latencyLabel(),/很慢.*490ms$/)
+  advance(3000)
+  api.requestTiming(event('/raid',810))
+  assert.match(api.latencyLabel(),/很慢.*520ms$/)
+  advance(8000)
+  assert.match(api.latencyLabel(),/偏慢.*520ms$/)
+  advance(11000)
+  assert.doesNotMatch(api.latencyLabel(),/慢/)
+  advance(30000)
+  assert.match(api.latencyLabel(),/810ms$/)
+  advance(33000)
+  assert.doesNotMatch(api.latencyLabel(),/ms/)
+  api.requestTiming(event('/raid',1800))
+  api.resetTiming()
+  assert.equal(null,alarm)
+  assert.doesNotMatch(api.latencyLabel(),/慢|ms/)
+})

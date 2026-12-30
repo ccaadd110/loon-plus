@@ -9,6 +9,7 @@ function describe(data) {
   const avg=data.battles?ms(data.total/data.battles):'—'
   return [
     '提前就绪并用到 / 准备 · 平均提前量',
+    '提前量为等待使用的时间，不等于节省耗时',
     label('下一场景',data.next),label('大动画',data.sheet),label('Wi-Fi 新图',data.wifi),
     '需求赶上预取 '+data.late+' 次 · 合并使用 '+data.joined+' 次',
     '预取已读 '+size(data.read)+' · 暂未用到 '+size(Math.max(0,data.read-data.served)),
@@ -19,6 +20,20 @@ function describe(data) {
     '上次 '+(data.last==null?'—':ms(data.last))+' · 平均 '+avg,
     '有效 '+data.battles+' 场 · 中断或未识别 '+data.abandoned+' 场'
   ]
+}
+
+function credit(event,row,data) {
+  const {ticket,key,now}=event
+  if (ticket.goal && ticket.goal===row.place?.name && !row.place.state) {
+    row.place.round.arrived.set(key,row.blob.size)
+  }
+  const g=data[ticket.source]
+  if (ticket.source==='wifi') data.served+=row.blob.size
+  if (ticket.late) data.joined++
+  else {
+    g.used++
+    g.lead+=Math.max(0,(ticket.demand??now())-ticket.ready)
+  }
 }
 
 export function advanceStats(now=()=>performance.now()) {
@@ -38,18 +53,13 @@ export function advanceStats(now=()=>performance.now()) {
     tickets.delete(key)
     tickets.set(key,entry)
     if (tickets.size>256) tickets.delete(tickets.keys().next().value)
+    return entry
   }
   function use(key,row) {
     const ticket=tickets.get(key)
     if (!ticket || identities.get(row.blob)!==ticket || !row.memory) return false
     tickets.delete(key)
-    const g=data[ticket.source]
-    if (ticket.source==='wifi') data.served+=row.blob.size
-    if (ticket.late) data.joined++
-    else {
-      g.used++
-      g.lead+=Math.max(0,(ticket.demand??now())-ticket.ready)
-    }
+    credit({ticket,key,now},row,data)
     return true
   }
   function battle(duration) {
@@ -58,8 +68,18 @@ export function advanceStats(now=()=>performance.now()) {
     data.total+=duration
     data.last=duration
   }
+  function unused(key,row) {
+    const ticket=tickets.get(key)
+    return !!ticket && !ticket.late && ticket.demand==null && identities.get(row.blob)===ticket
+  }
+  function claim(key,scene,row) {
+    const ticket=tickets.get(key)
+    if (!unused(key,row) || ticket.goal!==scene || ticket.claimed || row.expiry<=Date.now()) return false
+    ticket.claimed=true
+    return true
+  }
   const rows=()=>describe(data)
   function release() {identities=new WeakMap();tickets.clear();waiting.clear()}
   function reset() {release();Object.assign(data,init())}
-  return {data,need,prepare,use,battle,rows,release,reset,drop:key=>waiting.delete(key)}
+  return {data,need,prepare,use,battle,unused,claim,rows,release,reset,drop:key=>waiting.delete(key)}
 }

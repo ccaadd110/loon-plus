@@ -205,7 +205,8 @@ export function officialPlugin(base,decorate) {
   const lines=translationSwitch(base).split('\n')
   const marker=lines.find(line=>line.includes('id="gbf-b3-display"'))
   // 原面板标记在两个引导脚本后解析，关闭开关时不注入额外监测。
-  const ux=minify('window.__gbfUX7Start?.(bridge=>{'+read('performance-panel.js')+'\nreturn monitorPanel});')
+  const panel=read('plus-translation.js')+'\n'+read('performance-panel.js')
+  const ux=minify('window.__gbfUX7Start?.(bridge=>{'+panel+'\nreturn monitorPanel});')
   const visible=patch(marker,quote+')','<script>'+ux+'</script>'+quote+')')
   const body=lines.filter(line=>line!==marker).map(line=>{
     if(line.includes('max-age=1800'))return headers.join('\n')

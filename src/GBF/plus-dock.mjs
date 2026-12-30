@@ -87,6 +87,8 @@ function styleDock({shadow,tab}) {
     'background:rgba(10,38,59,.76);color:#f2fcff;border:1px solid #ffffff4d;border-right:0;border-radius:12px 0 0 12px;',
     'font:600 11px/1 system-ui;font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap;',
     'touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}',
+    '.dock[data-alert="1"]{background:#714300;color:#ffefbe;border-color:#ffc361}',
+    '.dock[data-alert="2"]{background:#922334;color:#fff;border-color:#ff9f9b}',
     '.dock.left{border-radius:0 12px 12px 0;border-left:0;border-right:1px solid #ffffff4d}',
     '.dock.moving{border-radius:12px;cursor:grabbing}.dock:active,.dock.open,.dock.moving{background:#144566;color:#a1ffe8}',
     '.dock-info{display:flex;align-items:center;justify-content:space-between;gap:3px;font-size:12px;color:#acf0e6;font-variant-numeric:tabular-nums}',
@@ -212,8 +214,10 @@ export function dock(api,panel) {
     if (summary.textContent===label) return
     summary.textContent=label
     const text=badgeText(label)
-    if (tab.textContent===text) return
+    const level=label.includes('很慢')?'2':label.includes('偏慢')?'1':'0'
+    if (tab.textContent===text && tab.dataset.alert===level) return
+    tab.dataset.alert=level
     tab.textContent=text
-    tab.setAttribute('aria-label','GBF Plus 性能监控 '+text+'，轻点展开或收起，拖动调整位置')
+    tab.setAttribute('aria-label','GBF Plus 性能监控 '+label+'，轻点展开或收起，拖动调整位置')
   }
 }

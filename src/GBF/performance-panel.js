@@ -23,7 +23,7 @@ function route() {
 let action,observer,raf,previous,stats,requests,epoch;
 function empty() {
   return {interrupt:0,expired:0,last:null,pages:new Map(),gap:bucket(),tasks:bucket(),
-    frames:0,zh:bucket(),script:bucket()};
+    frames:0,zh:translationMeter(),script:bucket()};
 }
 function cancel() {
   observer?.disconnect();
@@ -172,8 +172,9 @@ let attached=false,zhLoaded,zhFailed=false;
 function handoff(original) {
   const group=stats;
   return function(...args){
-    const time=loads.get(args[0]);
-    if(time!=null&&group===stats&&!document.hidden)add(group.zh,now()-time);
+    const event=args[0],sample=loads.get(event);
+    if(sample&&group===stats&&!document.hidden)group.zh.finish(sample);
+    loads.delete(event);
     return Reflect.apply(original,this,args);
   };
 }
@@ -182,8 +183,17 @@ function send(target,xhr,args) {
   const original=xhr.onload;
   const wrapped=handoff(original);
   xhr.onload=wrapped;
-  try{return Reflect.apply(target,xhr,args);}
-  finally{if(xhr.onload===wrapped)xhr.onload=original;}
+  try {
+    const result=Reflect.apply(target,xhr,args);
+    const handler=xhr.onload;
+    if(typeof handler==='function'&&handler!==wrapped&&handler!==original) {
+      try{xhr.onload=stats.zh.handler(handler,received);}catch{}
+    }
+    return result;
+  } finally {if(xhr.onload===wrapped)xhr.onload=original;}
+}
+function translation(input) {
+  if(attached&&!document.hidden)return stats.zh.open(input);
 }
 function attach() {
   if(attached||!window.BLHXFY||!window.blhxfy||zhLoaded==null)return;
@@ -231,7 +241,8 @@ function healthRows() {
     '主线程长任务 '+(tasks?stats.tasks.n+' 次 · 累计 '+ms(stats.tasks.sum):'不支持，参考帧间隔')];
   if(!document.getElementById('gbf-zh-295'))return rows.concat('汉化未注入');
   rows.push('汉化脚本加载完成时刻 '+(zhFailed?'失败':ms(zhLoaded)),
-    '汉化 XHR 交回 '+(attached?stats.zh.n+' 次 · 均/慢 '+average(stats.zh):'未接入'),
+    '汉化 XHR 交回 '+(attached?stats.zh.total.n+' 次 · 均/慢 '+average(stats.zh.total):'未接入'),
+    ...(attached?stats.zh.rows():[]),
     '含异步等待，仅统计带回调的接口',
     '长帧中汉化脚本 '+(attribution?stats.script.n+' 段 · '+ms(stats.script.sum):'浏览器未提供执行归因'));
   return rows;
@@ -242,6 +253,9 @@ window.addEventListener('hashchange',navigate,true);
 window.addEventListener('pagehide',interrupt);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)interrupt();});
 function received(e){
-  if(attached&&e.type==='load'&&!document.hidden)loads.set(e,now());
+  if(!attached||e?.type!=='load'||document.hidden)return;
+  // 捕获监听与 onload 在不同内核的先后顺序可能不同，两个入口共用同一份计时。
+  if(!loads.has(e))loads.set(e,stats.zh.mark());
+  return loads.get(e);
 }
-const monitorPanel={request,begin,reset,received,rows:()=>[...actionRows(),...healthRows(),...waterfall()]};
+const monitorPanel={request,begin,reset,received,translation,rows:()=>[...actionRows(),...healthRows(),...waterfall()]};

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {runInNewContext} from 'node:vm'
 import {readFileSync} from 'node:fs'
 
-const source=readFileSync(new URL('performance-panel.js',import.meta.url),'utf8')
+const source=['plus-translation.js','performance-panel.js'].map(name=>
+  readFileSync(new URL(name,import.meta.url),'utf8')).join('\n')
 function setup(options={}){
   let time=0,frame,mutate
   const callbacks=new Map()
@@ -117,6 +118,74 @@ test('汉化仅计原回调前的等待，保留调用对象、参数和返回�
   t.api.reset();x.onload()
   assert.match(t.rows(),/汉化 XHR 交回 0 次/)
 })
+test('汉化交回只计重叠区间的并集，同步段排除原游戏回调，重置后不串样本',async()=>{
+  class Xhr {
+    send(){
+      const info={}
+      info.sent=performance.now()
+      info.onload=this.onload,this.onload=async evt=>{
+        this.tick(6)
+        await this.until
+        return info.onload.call(this,evt)
+      }
+    }
+  }
+  const zh={id:'gbf-zh-295',tagName:'SCRIPT'}
+  const t=setup({Xhr,zh})
+  t.fire('load',{target:zh})
+  const x=new Xhr(),evt={type:'load'}
+  const url='https://blhx.danmu9.com/blhxfy/data/ui/quest.csv?lacia=abcdef'
+  let release
+  x.until=new Promise(ok=>{release=ok})
+  x.local=true;x.tick=t.tick
+  x.onload=()=>{t.tick(81);return 48}
+  x.send()
+  const end=t.api.translation(url)
+  t.tick(10)
+  t.api.received(evt)
+  const result=x.onload(evt)
+  const later=t.api.translation(url)
+  t.tick(4);end()
+  t.tick(10);later()
+  t.tick(8);release()
+  assert.equal(48,await result)
+  assert.match(t.rows(),/汉化 XHR 交回 1 次 · 均.慢 28 ms/)
+  assert.match(t.rows(),/译文请求重叠.*20 ms/)
+  assert.match(t.rows(),/未重叠.*8 ms/)
+  assert.match(t.rows(),/首段同步.*6 ms/)
+  assert.equal(undefined,t.api.translation(url+'&token=private'))
+  assert.equal(undefined,t.api.translation('https://foreign.invalid/file.csv'))
+  assert.doesNotMatch(t.rows(),/quest.csv|abcdef|private/)
+  t.api.reset()
+  assert.match(t.rows(),/汉化 XHR 交回 0 次/)
+})
+
+test('先进入汉化回调再收到 load 观察事件时，也记录首段且不重复起算',async()=>{
+  class Xhr {
+    send(){
+      const info={}
+      info.sent=performance.now()
+      info.onload=this.onload,this.onload=async e=>{
+        this.tick(8)
+        await Promise.resolve()
+        this.tick(12)
+        return info.onload.call(this,e)
+      }
+    }
+  }
+  const zh={id:'gbf-zh-295',tagName:'SCRIPT'}
+  const t=setup({Xhr,zh})
+  t.fire('load',{target:zh})
+  const x=new Xhr(),evt={type:'load'}
+  x.local=true;x.tick=t.tick;x.onload=()=>72
+  x.send()
+  const result=x.onload(evt)
+  t.api.received(evt)
+  assert.equal(72,await result)
+  assert.match(t.rows(),/首段同步 1 次 · 均.慢 8 ms/)
+  assert.match(t.rows(),/交回 1 次 · 均.慢 20 ms/)
+})
+
 test('未知脚本不修改 XHR，不发额外请求或读写持久数据',()=>{
   class Xhr {send(){}}
   const original=Xhr.prototype.send

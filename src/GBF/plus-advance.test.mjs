@@ -3,6 +3,20 @@ import assert from 'node:assert/strict'
 import {prediction,choose,protection,animationBudget} from './plus-prediction.mjs'
 import {advanceStats} from './plus-advance-stats.mjs'
 
+import {reclaim} from './plus-advance.mjs'
+
+test('热图满 256 张时仅腾空未使用的预测图，保护已请求、普通和当前名单中的图',()=>{
+  const stats=advanceStats(),hot=new Map(),keep=new Map([[2,true]])
+  for(let i=0;i<256;i++)hot.set(i,{blob:new Blob(['ab']),expiry:Date.now()+9000})
+  for(const i of [1,2,3])stats.prepare('next',i,hot.get(i).blob)
+  stats.need(1)
+  const params={hot,free:()=>1,drop:k=>hot.delete(k),busy:()=>false}
+  assert.equal(false,reclaim(params,stats,{size:5,keep}))
+  assert.equal(true,reclaim(params,stats,{size:3,keep}))
+  assert.ok(hot.has(0)&&hot.has(1)&&hot.has(2)&&!hot.has(3))
+  assert.equal(255,hot.size)
+})
+
 const KiB=1024
 const row=(url,size=123)=>({url:'https://cdn/assets/img/sp/'+url+'.png',size,expiry:2000})
 const large=row('cjs/a',474*KiB),small=row('other'),ui=row('raid/btn'),result=row('result/cover')
@@ -14,7 +28,12 @@ test('只按已知页面预测，战斗内结果图另行调度',()=>{
     assert.equal(prediction(hash),'fight')
   }
   for (const hash of ['#raid_multi/9','#raid/9','#battle']) assert.equal(prediction(hash),'result')
-  for (const hash of ['#result/55','#quests/assist','#mypage','#shop','#partynews','']) assert.equal(prediction(hash),'')
+  for (const hash of ['#result/55','#result_multi/55','#resultmulti/9','#raid_result/1','#quest/result','#mypage']) {
+    assert.equal(prediction(hash),'rescue')
+  }
+  assert.deepEqual(plan({scene:'rescue',known:[small]}),{small:[small],large:[]})
+  assert.deepEqual(plan({scene:'rescue'}),{small:[],large:[]})
+  for (const hash of ['#result_ads','#quests/assist','#mypages','#shop','#partynews','']) assert.equal(prediction(hash),'')
   assert.deepEqual(plan({scene:'result'}).small,[result])
   assert.deepEqual(plan({scene:'fight'}).small,[ui])
   assert.deepEqual(plan({scene:'fight'}).large,[large])

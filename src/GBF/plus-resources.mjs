@@ -1,6 +1,7 @@
 import {classify, metadata, safeOptions, warmImages} from './plus-assets.mjs'
 import {depot} from './plus-depot.mjs'
 import {within} from './plus-db.mjs'
+import {dictionary} from './plus-dictionary.mjs'
 import {soundCache} from './plus-audio.mjs'
 
 function requestItem(input, init) {
@@ -38,39 +39,49 @@ async function copyBody(response, meta) {
   return blob
 }
 
-function fetchCache(io) {
+function fetchCache(io,dict) {
   const original=window.fetch
   if (!original) return
   let copying=0
-  async function retain(res,item,epoch) {
+  async function retain(res,item,{epoch,remember}) {
     if (res.status!==200 || res.redirected || res.url!==item.key || copying>=3) return
     const meta=metadata(item,key=>res.headers.get(key))
     if (!meta) return
     copying++
     try {
       const blob=await copyBody(res,meta)
-      if (blob?.size) io.store(meta,blob,epoch)
+      if (blob?.size && epoch===io.epoch()) {
+        remember?.({...meta,blob})
+        io.store(meta,blob,epoch)
+      }
     } finally { copying-- }
   }
-  async function use(item,init,next) {
+  async function use(item,next,{init,remember}) {
     const epoch=io.epoch()
     const hit=await within(io.read(item),18)
     if (init?.signal?.aborted) return next()
     if (hit && epoch===io.epoch()) {
       try {
         const res=new Response(hit.blob,{headers:{'content-type':hit.type}})
+        remember?.(hit)
         io.hit(hit)
         return res
       } catch { io.error() }
     }
     const response=await next()
-    retain(response,item,epoch).catch(io.error)
+    retain(response,item,{epoch,remember}).catch(io.error)
     return response
   }
   window.fetch=function(...args) {
     const item=requestItem(args[0],args[1])
     if (!item) return Reflect.apply(original,this,args)
-    return use(item,args[1],()=>Reflect.apply(original,this,args))
+    const next=()=>Reflect.apply(original,this,args)
+    // 仅合并无选项的公开译文 GET，带信号、凭据等选项的请求仍独立处理。
+    const init=args[1]
+    if (item.kind==='zh' && init==null && !document.hidden) {
+      return dict.use(item,remember=>use(item,next,{remember}))
+    }
+    return use(item,next,{init})
   }
 }
 
@@ -85,6 +96,11 @@ function usageSummary(kit,files) {
     return ['语音与音效  '+format(sound.bytes)+' / 64 MiB  ·  '+sound.count+' 份',
       '汉化数据  '+format(zh.bytes)+' / 16 MiB  ·  '+zh.count+' 份']
   }
+}
+
+function releaseOnHide(release) {
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)release()})
+  window.addEventListener('pagehide',release)
 }
 
 export function resources(kit,scenes) {
@@ -117,21 +133,22 @@ export function resources(kit,scenes) {
     warmImages(api,stats).catch(error)
     sound()
   }
+  const io={classify:requestItem,store,read:files.read,epoch:files.epoch,hit,error}
+  const dict=dictionary(io)
   kit.assetRows=()=>[
     '资源增强 · 本页命中 / 新存',
     '语音 '+stats.voice.join(' / ')+' · 音效 '+stats.se.join(' / '),
-    '译文 '+stats.zh.join(' / ')+' · 异常 '+stats.errors,
+    '译文 '+stats.zh.join(' / ')+' · 异常 '+stats.errors,dict.info(),
     ...(kit.sceneRows?.()||['本地预热 '+stats.warm+' 张 · '+format(stats.warmBytes)])
   ]
   usageSummary(kit,files)
   kit.clearAssets=async()=>{
     audio?.clear()
+    dict.clear(true)
     await files.clear()
     stats=resourceCounters()
   }
-  const io={classify:requestItem,store,read:files.read,epoch:files.epoch,hit,error}
-  fetchCache(io)
+  fetchCache(io,dict)
   audio=soundCache(io)
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)audio.clear()})
-  window.addEventListener('pagehide',()=>audio.clear())
+  releaseOnHide(()=>{audio.clear();dict.clear()})
 }

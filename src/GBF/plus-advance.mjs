@@ -1,3 +1,4 @@
+import {quota} from './plus-adaptive.mjs'
 import {prediction,choose,protection} from './plus-prediction.mjs'
 import {advanceStats} from './plus-advance-stats.mjs'
 import {prefetch} from './plus-prefetch.mjs'
@@ -56,23 +57,49 @@ export function readiness(ctx,complete) {
   return ()=>finish(null)
 }
 
-async function shortlist(ctx,scene) {
+// 结算或主页只复用已学过的救援图，不按文件名猜测下一次操作。
+async function future(ctx,scene) {
+  if (scene!=='fight' && scene!=='rescue') return {known:[]}
   const {api,info,active}=ctx
-  const learned=scene==='fight'?(await info.book.read('fight')).images:[]
-  if (!active() || api.busy()) return
-  const known=await metadata(api,learned.slice(0,24))
-  if (!active() || api.busy()) return
-  const rows=await recentImages({...api,live:()=>active()&&!api.busy()})
-  return choose(api,{known,rows,scene:scene==='animation'?'fight':scene,now:Date.now()})
+  const {state,images}=await info.book.read(scene)
+  if (!active() || api.busy()) return {known:[]}
+  const budget={count:state.amount,bytes:quota(state)}
+  const cold=images.slice(0,state.amount).filter(row=>!api.present(row.url))
+  return {budget,known:await metadata(api,cold.slice(0,24))}
 }
 
+async function shortlist(ctx,scene) {
+  const {api,active}=ctx
+  const {known,budget}=await future(ctx,scene)
+  if (!active() || api.busy()) return
+  const rows=scene==='rescue'?[]:await recentImages({...api,live:()=>active()&&!api.busy()})
+  return choose(api,{known,rows,budget,scene:scene==='animation'?'fight':scene,now:Date.now()})
+}
+
+// 只为已学习的本地小图腾位。绝不动持久图库、前台已用图或正被请求的图。
+export function reclaim(api,stats,sizeInfo) {
+  const {size,keep}=sizeInfo
+  if (api.hot.size<256 || api.busy()) return false
+  const needed=size-api.free()
+  for (const [key,row] of api.hot) {
+    if (keep.has(key) || row.blob.size<needed) continue
+    if (row.expiry>Date.now() && !stats.unused(key,row)) continue
+    api.drop(key)
+    return true
+  }
+  return false
+}
+
+// 切页只取消剩余队列，允许已经发出的这一次本地读图入热缓存。
 async function warmOne(ctx,row,source) {
-  const {api,active,stats}=ctx
+  const {api,retain,stats}=ctx
   if (api.present(row.url)||row.size>api.room()) return
   const entry=await api.read(row.url)
-  if (!active() || api.present(row.url) || !api.valid(entry)) return
+  if (!retain() || api.present(row.url) || !api.valid(entry)) return
   if (entry.blob.size!==row.size || row.size>api.room()) return
-  if (api.remember(row.url,entry)) stats.prepare(source,row.url,entry.blob)
+  if (!api.remember(row.url,entry)) return
+  const ticket=stats.prepare(source,row.url,entry.blob)
+  if (source==='next') ticket.goal=ctx.goal
 }
 
 async function yieldForeground(api,active) {
@@ -90,25 +117,27 @@ async function stage(ctx,goal) {
   for (const [items,source] of groups) {
     for (const item of items) {
       if (!active() || api.busy()) return
-      await warmOne(ctx,item,source)
+      await warmOne({...ctx,goal},item,source)
       await quiet()
     }
   }
 }
 
 function schedule(context) {
-  let epoch=0,stopProbe,waiting=new Set()
-  function cancel() {
+  let epoch=0,generation=0,stopProbe,waiting=new Set()
+  function cancel(reason) {
     epoch++
+    if (reason!=='route') generation++
     for (const timer of waiting) clearTimeout(timer)
     waiting.clear()
     stopProbe?.()
     stopProbe=null
   }
   function start(goal) {
-    const id=epoch
+    const id=epoch,session=generation
     const active=()=>epoch===id && context.active()
-    const ctx={...context,active}
+    const retain=()=>session===generation && context.active()
+    const ctx={...context,active,retain}
     function queue(what,delay) {
       if (!active()) return
       const timer=setTimeout(async()=>{
@@ -145,7 +174,7 @@ function events(ctx,net,guard) {
   const runner=schedule(ctx)
   let suspended=false
   function navigate(reason) {
-    runner.cancel()
+    runner.cancel(reason)
     net.stop(reason)
     if (suspended || !ctx.active()) return
     runner.start(prediction(location.hash))
@@ -157,6 +186,7 @@ function events(ctx,net,guard) {
     navigate('pause')
   }
   function release() {
+    runner.cancel('release')
     guard.clear()
     ctx.stats.release()
   }
@@ -177,6 +207,8 @@ function attach(kit,settings) {
   const {api,info,ui,active}=settings
   const stats=advanceStats(),guard=protection(),enabled=!!kit.wifi
   const ctx={api,info,stats,active,enabled,refresh:ui.refresh,error:ui.error}
+  api.claim=stats.claim
+  api.reclaim=(size,keep)=>reclaim(api,stats,{size,keep})
   const net=network(ctx,enabled),control=events(ctx,net,guard)
   kit.need=net.need
   kit.victim=guard.victim

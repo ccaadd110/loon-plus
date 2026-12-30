@@ -6,6 +6,7 @@ import runpy
 import subprocess
 import tempfile
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -125,6 +126,8 @@ class Fixture(BaseHTTPRequestHandler):
         if path.startswith("/assets/img/"):
             REQUESTS.append(path)
             return self.reply("image/png", PNG)
+        if path == "/probe/slow":
+            time.sleep(1.55)
         if path == "/hold":
             DONE.wait(28)
         if path == "/done":
@@ -163,6 +166,7 @@ if __name__ == "__main__":
         threading.Thread(target=site.serve_forever, daemon=True).start()
         try:
             suite(("before", "default", "late", "record", "warm", "off", "rollback", "clear", "archive", "limited"))
+            suite(("metrics",))
             suite(("sceneSeed", "sceneLearn", "sceneOff", "sceneHidden", "sceneSleep", "sceneRepeat", "sceneEmpty"))
             suite(("adaptSeed", "adapt1", "adapt2", "adapt3", "adaptOff", "adaptCheck"))
             suite(("planSeed", "planLocal", "planOff", "planNoWifi", "planCancel", "planSleep",

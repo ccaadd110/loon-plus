@@ -1,5 +1,11 @@
 // 只保留统计值和粗分类，不记录链接、查询串、请求内容或响应内容。
-let recent = [], liveMs = 0, fadeTimer;
+let recent = [], live = [], fadeTimer, warnEnd=0, dangerEnd=0;
+const clock=()=>globalThis.performance?.now?.()??Date.now();
+const typical=s=>{
+  const values=s.map(x=>x.ms).sort((a,b)=>a-b);
+  const n=values.length;
+  return Math.round((values[n>>1]+values[(n-1)>>1])/2);
+};
 function gameType(path) {
   if (/ability|skill/i.test(path)) return '技能';
   if (/assist|rescue/i.test(path)) return '救援';
@@ -18,27 +24,50 @@ function phases(e) {
   if(!(a>0&&b>=a&&c>=b&&Number.isFinite(c)))return '分段耗时不可见';
   return '请求至首字节 '+Math.round(b-a)+' ms · 接收 '+Math.round(c-b)+' ms';
 }
+function ignoreTiming(e) {
+  if (e.responseStatus === 0 || e.responseStatus >= 400 || e.deliveryType === 'cache') return true;
+  return e.transferSize === 0 && (e.encodedBodySize || e.decodedBodySize);
+}
 function requestTiming(e) {
   const path = apiPath(e);
   if (!path || !Number.isFinite(e.duration) || e.duration <= 0) return;
-  if (e.responseStatus === 0 || e.responseStatus >= 400 || e.deliveryType === 'cache') return;
-  if (e.transferSize === 0 && (e.encodedBodySize || e.decodedBodySize)) return;
+  if (ignoreTiming(e)) return;
   const ms = Math.max(1, Math.round(e.duration));
   speed.api[0]++;
   speed.api[1] = Math.max(speed.api[1],ms);
   recent.push({ms,type:gameType(path),phases:phases(e)});
   if (recent.length > 20) recent.shift();
-  liveMs = ms;
+  addLive(e,ms);
+}
+function addLive(e,ms) {
+  const time=clock();
+  const end=e.responseEnd>0 && e.responseEnd<=time?e.responseEnd:time;
+  if (ms>=800) warnEnd=Math.max(warnEnd,end+8000);
+  if (ms>=1500) dangerEnd=Math.max(dangerEnd,end+8000);
+  live.push({ms,until:end+30000});
+  live.sort((a,b)=>a.until-b.until);
+  if (live.length>5) live.shift();
+  expire();
+}
+function expire() {
   clearTimeout(fadeTimer);
-  fadeTimer = setTimeout(() => { liveMs = 0; update(); },30000);
+  const t=clock();
+  live=live.filter(e=>e.until>t);
+  if (!live.length) return;
+  const stop=dangerEnd>t?dangerEnd:warnEnd>t?warnEnd:Infinity;
+  fadeTimer=setTimeout(()=>{expire();update();},Math.ceil(Math.min(stop,live[0].until)-t));
 }
 function resetTiming() {
   recent = [];
-  liveMs = 0;
+  live = [];
+  warnEnd=dangerEnd=0;
   clearTimeout(fadeTimer);
 }
 function latencyLabel() {
-  return liveMs ? ' · ' + liveMs + 'ms' : ' · —';
+  if (!live.length) return ' · —';
+  const t=clock();
+  const alert=dangerEnd>t?'很慢 · ':warnEnd>t?'偏慢 · ':'';
+  return ' · '+alert+'近'+live.length+'次中位 '+typical(live)+'ms';
 }
 // 同一批合格的请求样本，只保存分类与数字，不保存路径。
 function slowRows() {
@@ -86,11 +115,12 @@ function latencyRows() {
   if (!n) return ['等待游戏接口请求',...navigationRows()];
   const last = recent[n-1];
   const sorted = recent.map(x=>x.ms).sort((a,b)=>a-b);
-  const half = n >> 1;
-  const median = Math.round((sorted[half] + sorted[(n-1)>>1])/2);
+  const median = typical(recent);
   return [
     '上次 ' + last.type + ' ' + last.ms + ' ms',
     last.phases,
+    '浮窗显示近 30 秒最后 5 次的中位数',
+    '慢请求提示 8 秒 · 黄 ≥800 ms · 红 ≥1500 ms',
     '最近 ' + n + ' 次 · 中位 ' + median + ' ms',
     '最慢 ' + sorted[n-1] + ' ms · 含传输时间',
     ...slowRows(),'按接口路径分类 · 缓存可能影响耗时',

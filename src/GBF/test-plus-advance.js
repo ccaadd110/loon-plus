@@ -4,6 +4,7 @@
   const base=location.origin+'/assets/img/sp/'
   const url=name=>base+name+'.png'
   const small=url('raid/pre-local-btn'),large=url('cjs/pre-local-sheet'),reward=url('result/pre-local-chest')
+  const rescue=url('quest/assist/learned')
   const fresh=url('cjs/pre-new'),slow=url('cjs/pre-late'),denied=url('cjs/pre-blocked')
   const panel=()=>document.getElementById('gbf-cache-beta')?.shadowRoot
   const body=()=>panel()?.querySelector('section.plus .body')?.textContent||''
@@ -46,6 +47,7 @@
       store.put(row,'total')
     }
     store.put([{url:small,score:10}],'gbf-plus-scene-v1:fight')
+    if (keys.includes(rescue)) store.put([{url:rescue,score:8}],'gbf-plus-scene-v1:rescue')
     await new Promise((ok,no)=>{tx.oncomplete=ok;tx.onabort=()=>no(tx.error)})
   }
   function use(key) {
@@ -61,10 +63,24 @@
     const result=new window.createjs.LoadQueue().loadManifest(items)
     assert(result===items.length,'清单返回值异常')
   }
+  // 模拟恰好在救援图片读库期间快速切页，确保已经发出的那次读取不会白做。
+  function switchDuringRead() {
+    const proto=IDBObjectStore.prototype,read=proto.get
+    let hits=0
+    proto.get=function(key) {
+      const req=read.apply(this,arguments)
+      if (this.name==='pictures' && key===rescue && ++hits===1) {
+        location.hash='resultmulti/2'
+        window.dispatchEvent(new Event('hashchange'))
+      }
+      return req
+    }
+    return ()=>{proto.get=read;return hits}
+  }
   async function local() {
     await wait(()=>body().includes('大动画 0 / 1'),'大图没有提前准备')
     assert(body().includes('下一场景 0 / 1'),'救援未提前准备战斗素材')
-    await seed([reward])
+    await seed([reward,rescue])
     location.hash='raid_multi/123'
     await delay(200)
     const attack=document.createElement('button')
@@ -84,10 +100,17 @@
     assert(!body().includes('下一场景 1 / 2'),'过早读结算图')
     boss.firstChild.textContent='18%'
     await wait(()=>body().includes('下一场景 1 / 2'),'未提前读结算图片')
+    const complete=switchDuringRead()
     location.hash='resultmulti/1'
     await delay(60)
     await use(reward)
     await wait(()=>body().includes('下一场景 2 / 2'),'未使用结算图片')
+    await wait(()=>body().includes('下一场景 2 / 3'),'结算未提前准备救援')
+    location.hash='quest/assist'
+    await wait(()=>body().includes('已在内存 1'),'救援重新读取了已热素材')
+    await use(rescue)
+    await wait(()=>body().includes('下一场景 3 / 3'),'救援未使用结算时预热的图')
+    assert(complete()===1,'快速切页重复读取救援图片')
     assert(!mock.checks&&!mock.fetches,'本机预热出现网络流量')
   }
   async function blocked() {

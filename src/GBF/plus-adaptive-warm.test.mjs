@@ -140,3 +140,60 @@ test('学到 4 张常用图后不再用无关热图补足预算，热图已在�
   assert.equal(0,scans)
   assert.equal(4,p.reads.length)
 })
+
+test('内存不足跳过大图继续试小图，内存、条数与前台等待分开计数',async()=>{
+  const p=session(40)
+  p.busy.space=60
+  await serve(p.api,p,[{...p.rows[0],size:80},p.rows[1]])
+  assert.deepEqual(['img1'],p.reads)
+  assert.equal(1,p.place.round.noBytes)
+  assert.equal(0,p.place.round.yields)
+  assert.ok(p.place.round.blocked)
+  const full=session()
+  full.api.hot=new Map(Array.from({length:256},(_,i)=>[i,{}]))
+  full.busy.space=0
+  await full.load()
+  assert.equal(1,full.place.round.noSlots)
+  assert.equal(0,full.reads.length)
+})
+
+test('记住的图已经在内存或正由前台加载时，不重复读取且列明原因',async()=>{
+  const p=session()
+  const images=p.rows.slice(0,3)
+  p.api.hot=p.hot
+  p.hot.set(images[0].url,{})
+  p.hot.set(images[1].url,{})
+  p.api.present=()=>true
+  const profile={images,state:tuning()}
+  await adaptiveWarm(p.api,{place:p.place,profile,initial:true},p.meter)
+  assert.equal(2,p.place.round.inMemory)
+  assert.equal(1,p.place.round.loading)
+  assert.equal(0,p.reads.length)
+  assert.ok(!p.place.round.blocked)
+})
+
+test('上一页预测进入本场景的图共用张数、容量和实际使用次数，不重复计入本地读库',async()=>{
+  const p=session(65536),images=p.rows.slice(0,24)
+  const table={get(url) {
+    const op={result:images.find(row=>row.url===url)}
+    queueMicrotask(()=>op.onsuccess())
+    return op
+  }}
+  const opts={place:p.place,profile:{images,state:tuning()},initial:false}
+  p.api.db={transaction:()=>({objectStore:()=>table})}
+  p.api.hot=p.hot
+  p.api.claim=(key,scene)=>scene==='home'
+  for (const row of images.slice(0,10)) p.hot.set(row.url,{blob:{size:row.size},expiry:row.expiry})
+  p.place.round.arrived.set('img0',65536)
+  await adaptiveWarm(p.api,opts,p.meter)
+  assert.equal(2,p.reads.length)
+  assert.equal(10,p.place.round.advanced)
+  assert.equal(12,p.place.round.prepared)
+  assert.equal(12*65536,p.place.round.bytes)
+  assert.equal(1,p.place.round.used)
+  assert.equal(2,p.meter.total.prepared)
+  const shown={memory:true,blob:p.hot.get('img1').blob}
+  for (let i=0;i<5;i++) attribute(p.place,'img1',shown)
+  assert.equal(2,p.place.round.used)
+  assert.equal(0,p.meter.total.used)
+})

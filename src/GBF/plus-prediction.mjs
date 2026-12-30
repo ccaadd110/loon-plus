@@ -6,14 +6,18 @@ const battle=/[/](?:raid(?:_multi)?|battle|raidmulti|cjs|multiraid|quest_battle)
 const finish=/[/](?:result(?:_multi)?|raid_result|quest_result|reward|treasure|battle_result)(?:[/_]|[.])/i
 const staging=/^#(?:quest|event[^/]*)(?:[/][a-z0-9_-]+)?[/](?:supporter|assist|confirm|party|formation|select_supporter)(?:[/?]|$)/i
 
+const returning=/^#(?:result(?:_?multi)?|raid_result|battle_result|quest[/]result)(?:[/?]|$)/i
+
 export function prediction(hash) {
   const scene=sceneOf(hash)
   if (scene==='fight') return 'result'
   if (scene==='rescue'||scene==='party'||staging.test(hash)) return 'fight'
+  if (scene==='home' || returning.test(hash)) return 'rescue'
   return ''
 }
 
 function matching(scene,url) {
+  if (scene==='rescue') return false
   return scene==='result'?finish.test(url):battle.test(url)&&!finish.test(url)
 }
 
@@ -48,7 +52,9 @@ function take(rows,bytes,limit) {
 
 export function choose(api,options) {
   const list=candidates(api,options)
-  const small=take(list.filter(row=>row.size<=maxImage),smallBudget,10)
+  const limit=Math.min(10,options.budget?.count??10)
+  const bytes=Math.min(smallBudget,options.budget?.bytes??smallBudget)
+  const small=take(list.filter(row=>row.size<=maxImage),bytes,limit)
   const sheets=list.filter(row=>row.size>maxImage && row.size<=maxAnimation && row.url.includes('/sp/cjs/'))
   const large=options.scene==='fight'?take(sheets,animationBudget,2):[]
   return {small,large}

@@ -85,10 +85,12 @@
     await waitFor(()=>shown().textContent.includes('本地预热 1 张'),'预热')
     await image()
     const a=await fetch(mock.sound)
-    const b=await fetch(mock.zh)
+    const [b,duplicate]=await Promise.all([fetch(mock.zh),fetch(mock.zh)])
+    assert(await duplicate.text()==='abc,def','译文并发读取')
     assert((await a.arrayBuffer()).byteLength===4 && (await b.text())==='abc,def','首次使用')
     await waitFor(async()=>(await rows(assetDB,'files')).length===2,'资源库')
     assert(mock.calls===2,'资源首次')
+    assert(await (await fetch(mock.zh)).text()==='abc,def' && mock.calls===2,'译文热缓存')
     const bytes=await (await fetch(mock.sound)).arrayBuffer()
     assert(bytes.byteLength===4 && mock.calls===2,'资源复用')
     await fetch(mock.sound,{headers:{Range:'bytes=1-'}})
@@ -208,6 +210,45 @@
     await openTab(s,'战绩','暂时无法读取')
     await openTab(s,'地图','等待游戏载入地图')
   }
+  // 只模拟约定的回调顺序，不加载任何第三方脚本或外部词典。
+  function simulateTranslation() {
+    const tag=document.createElement('script')
+    tag.id='gbf-zh-295'
+    document.getElementById(tag.id).replaceWith(tag)
+    const proto=XMLHttpRequest.prototype,send=proto.send
+    window.BLHXFY=true
+    window.blhxfy={}
+    proto.send=function(...args){
+      const state={}
+      state.sent=performance.now()
+      state.onload=this.onload,this.onload=async e=>{
+        const res=await fetch(mock.zh)
+        assert(await res.text()==='abc,def','模拟词典')
+        state.onload.call(this,e)
+      }
+      return Reflect.apply(send,this,args)
+    }
+    tag.dispatchEvent(new Event('load'))
+  }
+  async function metrics() {
+    simulateTranslation()
+    const dock=shown().querySelector('button.dock')
+    await (await fetch('/probe/slow')).text()
+    await waitFor(()=>dock.dataset.alert==='2','红色慢请求提示')
+    assert(await xhr('/probe/fast','text')==='ok','原回调数据')
+    await (await fetch('/probe/quick')).text()
+    await waitFor(()=>dock.dataset.alert==='2'&&dock.textContent.endsWith('ms'),'快请求后仍保留警告')
+    assert(dock.getBoundingClientRect().width===44,'不加宽浮窗')
+    let report=''
+    Object.defineProperty(navigator,'clipboard',{value:{writeText(text){report=text}}})
+    dock.click()
+    click(shown(),'复制全部')
+    assert(report.includes('汉化 XHR 交回 1 次'),'汉化回调未计时')
+    assert(report.includes('首段同步 1 次'),'汉化同步段未接入 '+report.split('汉化 XHR 交回').pop().slice(0,205))
+    const overlap=report.match(/译文请求重叠 · 均.慢 ([0-9]+) ms/)
+    assert(Number(overlap?.[1])>=50,'未计入延迟的模拟词典')
+    assert(!/quest[.]csv|lacia=|probe[/]/.test(report),'诊断不应包含资源名')
+  }
   async function verify(){
     const resultNode=document.getElementById('result')
     try {
@@ -216,7 +257,7 @@
       await delay(300)
       assert(!('__gbfPlus16' in window),'临时对象未释放')
       if (mode!=='off') await waitFor(()=>shown()?.querySelector('button'),'浮标')
-      const check={before:image,default:defaults,late,record,warm,off,rollback:image,clear,archive,limited}
+      const check={before:image,default:defaults,metrics,late,record,warm,off,rollback:image,clear,archive,limited}
       await window.checkDock(mode,shown(),assert)
       await check[mode]()
       assert(!mock.errors.length,mock.errors.join(' '))

@@ -98,7 +98,10 @@
       body().includes('等待有效使用样本'),'就绪 '+name)
     const prepared=count(name)
     if (name==='party') assert(prepared>0 && prepared<12,'按容量限制')
-    else assert(prepared===12,'普通图初始上限 '+prepared)
+    else {
+      const ids=reads.filter(url=>url.startsWith(base+name+'-')).map(url=>url.slice(base.length+name.length+1,-4))
+      assert(prepared===12,name+' 普通图初始上限 '+prepared+' ID '+ids+' '+body().split('自适应预热').pop().slice(0,166))
+    }
     return prepared
   }
   async function exercise(name,round) {

@@ -3,7 +3,7 @@ import {Script} from 'node:vm'
 import assert from 'node:assert/strict'
 import {officialPlugin} from './trial-build.mjs'
 
-export const releaseVersion='1.9.0'
+export const releaseVersion='1.9.1'
 const wifiRule="request if ${assetsPlus} == true && ${wifiPrefetch} == true && ${request.method} == \"GET\" && ${request.header['X-GBF-Plus']} == \"wifi-v1\" && ${url} ~= /^https:\\/\\/(?:gbf\\.game\\.mbga\\.jp|game\\.granbluefantasy\\.jp)(?::443)?\\/favicon\\.ico$/ then script(\"https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Scripts/GBF-Plus-wifi.js?v="+releaseVersion+"\") with timeout=2, tag=\"GBF Plus Wi-Fi\""
 const head='<head data-gbf-b3="120">'
 const quote=String.fromCharCode(96)
@@ -79,6 +79,10 @@ function expanded(base) {
     decorate.extra='window.__gbfFresh19='+pure+';'
     src=replaceOnce(src,pure,'const freshness=window.__gbfFresh19;delete window.__gbfFresh19;')
     src=replaceOnce(src,'kit?.start?.({db,','kit?.start?.({db,hot,policy,save,page,cdn,')
+    src=replaceOnce(src,'room:()=>hot.size>=256?0:32*mb-hotSize-(visual?.used()||0),',
+      'free:()=>(visual?.totalMiB?.()||32)*mb-hotSize-(visual?.used()||0),'+
+      'room:()=>hot.size>=256?0:(visual?.totalMiB?.()||32)*mb-hotSize-(visual?.used()||0),'+
+      'drop:k=>{hotSize-=hot.get(k).blob.size;hot.delete(k)},')
     src=replaceOnce(src,'const entry=await read(key);',
       'const early=kit?.need?.(key);const entry=(early&&await early)||await read(key);')
     src=replaceOnce(src,'const first = hot.keys().next().value;',

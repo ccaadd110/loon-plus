@@ -25,12 +25,12 @@ function select(url,opts) {
 test('1.3 至 1.9 分阶段构建且规则可解析',()=>{
   for(const k of [3,4,5,6,7,8,9]) {
     const p=k===9?output:buildPlus(base,k)
-    assert.ok(p.includes('#!version = '+(k===6?'1.6.1':'1.'+k+'.0')))
+    assert.ok(p.includes('#!version = '+(k===9?'1.9.1':k===6?'1.6.1':'1.'+k+'.0')))
     assert.equal(k>=6,p.includes('gbf-plus-dock-v1'))
     assert.equal(k>=7,p.includes('免前台读库'))
     assert.equal(k>=8,p.includes('gbf-plus-budget-v1:'))
     assert.equal(k>=9,p.includes('wifiPrefetch = switch,true,'))
-    assert.equal(k>=9,p.includes('GBF-Plus-wifi.js?v=1.9.0'))
+    assert.equal(k>=9,p.includes('GBF-Plus-wifi.js?v=1.9.1'))
     assert.ok(p.includes('assetsPlus = switch,true,'))
     assert.equal(k>=4,p.includes('trackRuns = switch,false,'))
     assert.equal(k>=5,p.includes('刻之流砂'))
@@ -58,6 +58,8 @@ test('双入口各 64 种开关组合，关闭战绩和地图后不注入相应�
       assert.equal(opts[0],p.includes('extension.user.js'))
       assert.equal(opts[1],p.includes('plus-entry'))
       assert.equal(opts[1],p.includes('gbf-plus-dock-v1'))
+      assert.equal(opts[1],p.includes('译文请求重叠'))
+      assert.equal(opts[2],p.includes('译文内存复用'))
       assert.equal(opts[2],p.includes('gbf-plus-resources-v1'))
       assert.equal(opts[2],p.includes('免前台读库'))
       assert.equal(opts[2],p.includes('gbf-plus-scene-v1:'))
