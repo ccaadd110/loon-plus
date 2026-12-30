@@ -2,9 +2,8 @@
 import {execFileSync} from 'node:child_process'
 import {mkdirSync,readFileSync,writeFileSync,existsSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {buildPlus} from './plus-build.mjs'
+import {buildPlus,releaseVersion as version} from './plus-build.mjs'
 
-const version='1.6.0'
 const dir=new URL('trial/'+version+'/',import.meta.url)
 const target=new URL('GBF-SkyLeap-ZH.lpx',dir)
 const base=execFileSync(process.execPath,['build-cache.mjs','--release','--test-base'],{

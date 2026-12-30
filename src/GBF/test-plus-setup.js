@@ -20,6 +20,7 @@
     }
   }
   if(location.search==='?limited') {
+    Object.defineProperty(window,'localStorage',{get(){throw new DOMException('offline test','SecurityError')}})
     const open=indexedDB.open.bind(indexedDB)
     indexedDB.open=(name,...args)=>{
       if(name.startsWith('gbf-plus-')) throw new DOMException('offline test','QuotaExceededError')

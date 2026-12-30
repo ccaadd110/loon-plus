@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | Bilibili 去广告 Plus | 0.3.2 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FBilibili-Plus.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/Bilibili-Plus.lpx) | 19 项独立开关，覆盖开屏、推荐、暂停、评论、动态、搜索、直播、会员推广、追番与影视页等 |
 | 知乎去广告 Plus | 0.6.0 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FZhihu-Reader-Plus.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/Zhihu-Reader-Plus.lpx) | 6 个分组开关，覆盖开屏、推荐、关注、热榜、搜索、翻页、正文底部和评论区 |
-| GBF Plus | 1.6.0 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FGBF-SkyLeap-ZH.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/GBF-SkyLeap-ZH.lpx) | SkyLeap 汉化、图片去重、资源缓存与性能监控，可选本机战绩、掉落报表和地图辅助 |
+| GBF Plus | 1.6.1 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FGBF-SkyLeap-ZH.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/GBF-SkyLeap-ZH.lpx) | SkyLeap 汉化、图片去重、资源缓存与性能监控，可选本机战绩、掉落报表和地图辅助 |
 
 ## 安装和迁移
 
@@ -21,7 +21,7 @@
 | --- | --- | --- |
 | Bilibili | `app.bilibili.com`、`grpc.biliapi.net`、`app.biliapi.net`、`app.biliapi.com`、`api.live.bilibili.com`、`api.bilibili.com`、`api.biliapi.net` | 播放普通视频，检查滚动弹幕、相关推荐和评论翻页。检查暂停、直播、追番、影视页及会员入口。规则跳过普通弹幕和播放地址接口。 |
 | 知乎 | `api.zhihu.com` | 打开多回答问题，检查上滑翻页及评论框上方的广告位。 |
-| GBF | `game.granbluefantasy.jp`、`gbf.game.mbga.jp`、`prd-game-a-granbluefantasy.akamaized.net` | 在 SkyLeap 完整刷新游戏首页，检查技能翻译和「图 · 动」面板。 |
+| GBF | `game.granbluefantasy.jp`、`gbf.game.mbga.jp`、`prd-game-a-granbluefantasy.akamaized.net` | 在 SkyLeap 完整刷新游戏首页，检查技能翻译和贴边的延迟按钮。 |
 
 Loon 可读取上述主机的 HTTPS 内容。导入远程版意味着信任后续发布的规则和代码。请定期检查更新。上游接口变化可能导致过滤失效。
 
@@ -46,14 +46,14 @@ GBF 属于非官方测试插件。启用汉化时，第三方脚本可访问游�
 
 19 项过滤默认开启，在插件详情中分别调整。升级后请退出旧播放页再打开。过滤「播放过程推广素材」处理视频进度中的推广，「播放页广告素材」仅处理素材接口。追番和影视各有开关，按广告标记和商业跳转过滤，保留普通卡片。关闭某一开关只停用对应过滤，主机解密范围保持不变。需要停止该插件的全部处理时，请停用插件。
 
-### GBF Plus 1.6.0
+### GBF Plus 1.6.1
 
-更新订阅后，在 SkyLeap 完整刷新游戏首页。点悬浮窗，打开「资源 · 战绩 · 掉落 · 地图」。设置变更需要重新加载游戏页，旧标签里的脚本会继续运行到该页面关闭或刷新。
+更新订阅后，在 SkyLeap 完整刷新游戏首页。轻点屏幕边缘的延迟按钮（暂时没有样本时显示 `GBF`），打开「资源 · 战绩 · 掉落 · 地图」。设置变更需要重新加载游戏页，旧标签里的脚本会继续运行到该页面关闭或刷新。
 
 | 功能 | 默认 | 用法 |
 | --- | --- | --- |
 | 启用简体中文汉化 | 开 | 沿用带完整性校验的 BLHXFY 2.9.5 |
-| 显示性能监控悬浮窗 | 开 | 查看诊断和增强面板，隐藏后不改变其他开关 |
+| 显示性能监控悬浮窗 | 开 | 拖动可换边并按站点记住位置。轻点可查看图片数、诊断和增强面板，也可重置位置 |
 | 资源缓存增强 | 开 | 空闲时预热常用图片，仅复用符合条件的语音、音效和版本化译文 |
 | 战斗与掉落统计 | **关** | 开启后显示按日、按月、按副本的战绩和稀有掉落 |
 | 肉鸽地图辅助 | **关** | 实验功能。打开地图后选目标，查看已知连线上的最少步数和下一步 |
@@ -62,7 +62,7 @@ GBF 属于非官方测试插件。启用汉化时，第三方脚本可访问游�
 
 #### 性能监测
 
-打开「显示性能监控悬浮窗」，完整刷新游戏，点「图 · 动」进入「诊断」。点「开始对比」清零本轮统计，再点击救援、进入战斗或返回主页。整页导航和页内路由分开统计。
+打开「显示性能监控悬浮窗」，完整刷新游戏，轻点延迟按钮进入「诊断」。点「开始对比」清零本轮统计，再点击救援、进入战斗或返回主页。整页导航和页内路由分开统计。
 
 - 点击和切页按页面内容变化后的两帧估算，静默 160 ms 确认，最多观察 5 秒。连续点击、切后台会中断样本。纯 Canvas 动画、仅样式变化或整页跳转可能无法测到。
 - 汉化统计锁定版本的同源 XHR 从载入到交还游戏回调的时间，含异步等待。浏览器支持时另列长帧中可归因的脚本时长。帧间隔仅在前台操作时采样。

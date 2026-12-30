@@ -25,7 +25,6 @@ function layout(api,pages,change) {
   const row=el('div',null,'row'), tabs=el('div',null,'tabs')
   const buttons={}
   function back() { panel.hidden=true;api.details.hidden=false }
-  function dismiss() { panel.hidden=true }
   function show() {
     api.details.hidden=true
     panel.hidden=false
@@ -43,7 +42,6 @@ function layout(api,pages,change) {
   const entry=pages.map(key=>names[key]).join(' · ')+'  ›'
   api.nav.after(btn(entry,show,'plus-entry'))
   api.shadow.append(skin(),panel)
-  api.tab.addEventListener('click',dismiss,true)
   panel.addEventListener('click',e=>e.stopPropagation())
   return {panel,buttons,main}
 }
@@ -85,8 +83,13 @@ function mount(kit,display,api) {
     clearTimeout(timer)
     timer=setTimeout(render,180)
   }
+  return ui.panel
 }
 
-export function view(kit,overrides) {
-  kit.attach=api=>mount(kit,{assets,...overrides},api)
+export function view(kit,overrides,dock) {
+  kit.attach=api=>{
+    const panel=mount(kit,{assets,...overrides},api)
+    if (dock) kit.badge=dock(api,panel)
+    else api.tab.addEventListener('click',()=>{panel.hidden=true},true)
+  }
 }

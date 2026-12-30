@@ -3,6 +3,7 @@ import {Script} from 'node:vm'
 import assert from 'node:assert/strict'
 import {officialPlugin} from './trial-build.mjs'
 
+export const releaseVersion='1.6.1'
 const head='<head data-gbf-b3="120">'
 const quote=String.fromCharCode(96)
 const descriptions={
@@ -32,6 +33,7 @@ export function connect(code) {
   const start='window.__gbfImagesBeta=true;'
   const warm='runtime?.markDb();'
   const panel='shadow.append(style, tab, details);'
+  const badge='if (tab.textContent !== label) tab.textContent = label;'
   const overview='function overview() {\n  return ['
   code=waitForSheets(code)
   code=replaceOnce(code,start,start+'const kit=window.__gbfPlus16;delete window.__gbfPlus16;')
@@ -39,6 +41,7 @@ export function connect(code) {
     'const epoch=generation;runtime?.afterLoad(()=>{try{kit?.warm?.({db,live:()=>db&&!bypass&&epoch===generation,'+
     'valid:usable,present:key=>hot.has(key)||pending.has(key)||!target(key),read:key=>pictureAt(key,false),remember})}catch{}});')
   code=replaceOnce(code,panel,panel+'try{kit?.attach?.({shadow,details,nav,tab})}catch{}')
+  code=replaceOnce(code,badge,'if(kit?.badge)kit.badge(label);else '+badge)
   return replaceOnce(code,overview,overview+'...(kit?.assetRows?.()||[]),')
 }
 
@@ -70,10 +73,10 @@ function additions(stage) {
   }
   if (stage>=6) {
     scripts.push(['mapGuide',compile("import {guide} from './plus-map.mjs'",'guide(kit)')])
-    deps+="import {mapView} from './plus-map-view.mjs';"
+    deps+="import {mapView} from './plus-map-view.mjs';import {dock} from './plus-dock.mjs';"
     tabs.push('map:mapView')
   }
-  scripts.push(['showPanel',compile(deps,'view(kit,{'+tabs.join(',')+'})')])
+  scripts.push(['showPanel',compile(deps,'view(kit,{'+tabs.join(',')+'}'+(stage===6?',dock':'')+')')])
   return scripts
 }
 
@@ -102,13 +105,15 @@ function insert(plugin,scripts) {
 
 export function buildPlus(base,stage=6) {
   assert.ok([3,4,5,6].includes(stage))
-  const version='1.'+stage+'.0'
+  const version=stage===6?releaseVersion:'1.'+stage+'.0'
   let body=officialPlugin(base,connect)
   body=replaceOnce(body,'#!version = 1.2.0','#!version = '+version)
   body=replaceOnce(body,'1.2.0 正式',version+' 正式')
   body=replaceOnce(body,body.split('\n').find(line=>line.startsWith('#!desc = ')),
     '#!desc = 碧蓝幻想增强插件。'+descriptions[stage])
   body=replaceOnce(body,'\n\n[Rewrite]','\n'+options(stage).join('\n')+'\n\n[Rewrite]')
+  if (stage===6) body=replaceOnce(body,'关闭仅隐藏浮标，缓存和汉化设置不变。',
+    '轻点看详情，拖动贴边并在本站记住位置。关闭仅隐藏悬浮窗。')
   body=insert(body,additions(stage))
   for (const line of body.split('\n')) assert.ok(Buffer.byteLength(line)<=32766,'单条规则超过 32766 字节')
   return body

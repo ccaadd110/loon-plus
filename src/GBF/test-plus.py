@@ -69,7 +69,7 @@ def html_for(mode):
     for line in plugin.splitlines():
         html = load_rule(html, line, allow)
     setup = (ROOT / "test-plus-setup.js").read_text("utf8")
-    checks = (ROOT / "test-plus-client.js").read_text("utf8")
+    checks = (ROOT / "test-plus-dock.js").read_text("utf8") + "\n" + (ROOT / "test-plus-client.js").read_text("utf8")
     body = '<body><p id="result">START</p><img src="/hold"><script>'
     return (html.replace("<script>", "<script>" + setup +
             "</script><script>", 1) + body + checks + "</script></body></html>").encode()
@@ -138,4 +138,4 @@ if __name__ == "__main__":
                 site.shutdown()
     assert REQUESTS.count("/assets/img/sp/old.png") == 1, REQUESTS
     assert REQUESTS.count("/resultmulti/content/index/11111111111") == 5, REQUESTS
-    print("PASS 升级、重开、去重、关闭、回退、分库清理、历史上限和存储不可用")
+    print("PASS 浮窗拖动与记忆、升级、重开、去重、关闭、回退、分库清理、历史上限和存储不可用")

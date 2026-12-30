@@ -217,6 +217,7 @@
       assert(!('__gbfPlus16' in window),'临时对象未释放')
       if (mode!=='off') await waitFor(()=>shown()?.querySelector('button'),'浮标')
       const check={before:image,default:defaults,late,record,warm,off,rollback:image,clear,archive,limited}
+      await window.checkDock(mode,shown(),assert)
       await check[mode]()
       assert(!mock.errors.length,mock.errors.join(' '))
       resultNode.textContent='PASS'
