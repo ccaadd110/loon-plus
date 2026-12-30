@@ -3,7 +3,7 @@ import {Script} from 'node:vm'
 import assert from 'node:assert/strict'
 import {officialPlugin} from './trial-build.mjs'
 
-export const releaseVersion='1.7.0'
+export const releaseVersion='1.8.0'
 const head='<head data-gbf-b3="120">'
 const quote=String.fromCharCode(96)
 const descriptions={
@@ -29,15 +29,18 @@ function waitForSheets(source) {
 }
 
 // 旧版本测试使用原入口。新构建不改变旧图库格式和去重实现。
-function sceneBridge(code) {
+function sceneBridge(code,smart) {
   const warm='runtime?.markDb();'
-  const bridge='try{kit?.start?.({db,live:()=>db&&!bypass,valid:usable,accept:key=>target(key)?.key===key,'+
+  const status=smart?'busy:()=>pending.size,room:()=>hot.size>=256?0:32*mb-hotSize-(visual?.used()||0),':''
+  const timer=smart?'const stamp=performance.now();':''
+  const elapsed=smart?'delay:entry.memory?0:performance.now()-stamp,':''
+  const bridge='try{kit?.start?.({db,live:()=>db&&!bypass,valid:usable,accept:key=>target(key)?.key===key,'+status+
     'present:key=>hot.has(key)||pending.has(key),read:key=>runtime.local(key,k=>pictureAt(k,false)),'+
     'remember:(key,v)=>{remember(key,v);return hot.get(key)===v},refresh:()=>update(),idle:fn=>runtime.afterLoad(fn)})}catch{}'
   const insert=(anchor,more)=>{code=replaceOnce(code,anchor,anchor+more)}
   insert(warm,bridge)
-  code=replaceOnce(code,'    const entry = await read(key);','    demand.place=kit?.place?.();const entry=await read(key);')
-  insert('return { blob: entry.blob, previous: entry.page !== page,','place:demand.place,')
+  code=replaceOnce(code,'    const entry = await read(key);','    demand.place=kit?.place?.();'+timer+'const entry=await read(key);')
+  insert('return { blob: entry.blob, previous: entry.page !== page,','place:demand.place,'+elapsed)
   insert('try { save(key, record, kind);','result.place=demand.place;')
   insert('function recordReuse(result, key) {','if(result.place&&!result.counted)kit?.shown?.(key,result);')
   insert('    job.dispose = dispose;', 'const unwatch=kit?.watch?.(el,{key:job.key,link},result);')
@@ -49,7 +52,7 @@ function sceneBridge(code) {
   return code
 }
 
-export function connect(code,scenes=false) {
+export function connect(code,scenes=false,smart=false) {
   const start='window.__gbfImagesBeta=true;'
   const warm='runtime?.markDb();'
   const panel='shadow.append(style, tab, details);'
@@ -57,7 +60,7 @@ export function connect(code,scenes=false) {
   const overview='function overview() {\n  return ['
   code=waitForSheets(code)
   code=replaceOnce(code,start,start+'const kit=window.__gbfPlus16;delete window.__gbfPlus16;')
-  if (scenes) code=sceneBridge(code)
+  if (scenes) code=sceneBridge(code,smart)
   else code=replaceOnce(code,warm,warm+
     'const epoch=generation;runtime?.afterLoad(()=>{try{kit?.warm?.({db,live:()=>db&&!bypass&&epoch===generation,'+
     'valid:usable,present:key=>hot.has(key)||pending.has(key)||!target(key),read:key=>pictureAt(key,false),remember})}catch{}});')
@@ -80,9 +83,14 @@ function compile(imports,call) {
   return code
 }
 
+function sceneImport(stage) {
+  if (stage>=8) return "import {attachSmart as attachScenes} from './plus-smart-scene.mjs';"
+  return stage>=7?"import {attachScenes} from './plus-scene-controller.mjs';":''
+}
+
 function additions(stage) {
   const scenes=stage>=7
-  const learn=scenes?"import {attachScenes} from './plus-scene-controller.mjs';":''
+  const learn=sceneImport(stage)
   const assets=compile(learn+"import {resources} from './plus-resources.mjs'",scenes?'resources(kit,attachScenes)':'resources(kit)')
   const scripts=[['assetsPlus',assets]]
   let deps="import {view} from './plus-view.mjs';", tabs=[]
@@ -104,7 +112,7 @@ function additions(stage) {
 }
 
 function options(stage) {
-  const intro=stage>=7?'按场景预热本地图片并统计实际复用':'仅预热本地常用图'
+  const intro=stage>=8?'按场景自动调节本地预热并统计收益':stage===7?'按场景预热本地图片并统计实际复用':'仅预热本地常用图'
   const lines=['assetsPlus = switch,true,type=boolean,tag=资源缓存增强,desc='+intro+'，复用符合条件的语音、音效和版本化译文。关闭不影响原图库。']
   const tag=stage>=5?'战斗与掉落统计':'战斗统计'
   if (stage>=4) lines.push('trackRuns = switch,false,type=boolean,tag='+tag+
@@ -127,10 +135,10 @@ function insert(plugin,scripts) {
   return replaceOnce(plugin,boot,[boot,...linesAdded].join('\n'))
 }
 
-export function buildPlus(base,stage=7) {
-  assert.ok([3,4,5,6,7].includes(stage))
-  const version=stage>=7?releaseVersion:stage===6?'1.6.1':'1.'+stage+'.0'
-  let body=officialPlugin(base,code=>connect(code,stage>=7))
+export function buildPlus(base,stage=8) {
+  assert.ok([3,4,5,6,7,8].includes(stage))
+  const version=stage>=8?releaseVersion:stage===6?'1.6.1':'1.'+stage+'.0'
+  let body=officialPlugin(base,code=>connect(code,stage>=7,stage>=8))
   body=replaceOnce(body,'#!version = 1.2.0','#!version = '+version)
   body=replaceOnce(body,'1.2.0 正式',version+' 正式')
   body=replaceOnce(body,body.split('\n').find(line=>line.startsWith('#!desc = ')),

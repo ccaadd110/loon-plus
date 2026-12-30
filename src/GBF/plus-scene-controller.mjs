@@ -40,7 +40,7 @@ function scheduler(api,info,ui) {
     first=false
     try {
       const profile=await book.read(place.name)
-      await warmScene({...api,live:active},{name:place.name,profile,initial},meter)
+      if (active()) await info.mode.warm({...api,live:active},{name:place.name,place,profile,initial},meter)
     } catch {if (active()) ui.error()}
     if (active()) ui.refresh()
   }
@@ -72,7 +72,7 @@ function observer(info,track) {
   return (img,item,row)=>{
     if (info.place!==row.place) return
     const {name,keys}=info.place
-    const first=name && keys.size<perScene && !keys.has(item.key) && row.blob.size<=maxImage
+    const first=name && keys.size<info.mode.limit && !keys.has(item.key) && row.blob.size<=maxImage
     if (!first && !info.meter.pending(row.blob)) return
     function loaded() {
       if (img.currentSrc===item.link) track(item.key,row)
@@ -82,12 +82,13 @@ function observer(info,track) {
   }
 }
 
-export function session(api,ui,book=sceneBook(api,ui.error)) {
-  const info={place:visit(current()),meter:benefits(),book}
+export function session(api,ui,mode) {
+  const book=mode.history(api,ui.error)
+  const info={place:mode.visit(current()),meter:benefits(),book,mode}
   const runner=scheduler(api,info,ui)
   function depart() {
     book.learn(info.place)
-    info.place=visit(current())
+    info.place=mode.visit(current())
   }
   function navigate() {
     if (info.place.name===current()) return
@@ -105,20 +106,20 @@ export function session(api,ui,book=sceneBook(api,ui.error)) {
   }
   function track(key,row) {
     if (info.place!==row.place || !runner.live()) return
-    learn(info.place,key,row)
-    const before=info.meter.total.used
-    info.meter.used(key,row)
-    if (info.meter.total.used!==before) ui.refresh()
+    const credited=info.meter.used(key,row)
+    const changed=mode.observe(info.place,key,credited?{...row,credited}:row)
+    if (changed || credited) ui.refresh()
   }
   function clear() {
     runner.cancel()
     book.clear()
-    info.place=visit(current())
+    info.place=mode.visit(current())
     info.meter=benefits()
     ui.refresh()
   }
   function rows() {
-    return ['预热场景 · '+(slots[info.place.name]||'其他'),...info.meter.rows()]
+    const extra=mode.summary?.(info.place,book)||[]
+    return ['预热场景 · '+(slots[info.place.name]||'其他'),...info.meter.rows(),...extra]
   }
   function pause(value) {
     if (value) sleep()
@@ -129,9 +130,14 @@ export function session(api,ui,book=sceneBook(api,ui.error)) {
 }
 
 export function attachScenes(kit,support) {
+  attach(kit,support,{limit:perScene,visit,observe:learn,history:sceneBook,warm:warmScene})
+}
+
+export function attach(kit,support,mode) {
+  kit.sceneLimit=mode.limit
   kit.start=api=>{
     const refresh=()=>{api.refresh();kit.notify?.('assets')}
-    const view=session(api,{...support,refresh})
+    const view=session(api,{...support,refresh},mode)
     kit.place=view.place
     kit.sceneRows=view.rows
     kit.sceneDetails=view.details

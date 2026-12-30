@@ -15,7 +15,8 @@ async function assets(ctx,container) {
     container.append(el('h3','本页预热 · 用到 / 提前读入'))
     for (const row of kit.sceneDetails()) container.append(el('div',row))
     container.append(note('按预热来源统计。同一份预热图首次成功复用记一次，重复显示不累加。预热仍需后台读库，不代表省下联网流量。'))
-    container.append(note('每个场景在本机记住最多 24 个常用图片索引，随「清空 B3」一起清除。'))
+    container.append(note('每个场景在本机记住最多 '+kit.sceneLimit+' 个常用图片索引，随「清空 B3」一起清除。'))
+    if (kit.sceneLimit===128) container.append(note('每 3 次有效访问按场景调整。遗漏只计因上限跳过、随后实际从图库读取并显示的图片。离开场景时结算，后台让路中断不参与调整。'))
   }
   container.append(el('h3','本地文件'))
   try {

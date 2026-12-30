@@ -57,6 +57,7 @@ export function benefits() {
     tickets.delete(entry.blob)
     total.used++
     ticket.source.used++
+    return true
   }
   function rows() {
     return ['本地预热 '+total.prepared+' 张 · '+(total.bytes/1048576).toFixed(2)+' MiB',

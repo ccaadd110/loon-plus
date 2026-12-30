@@ -62,7 +62,7 @@ def html_for(mode):
     allow = {"enableZH", "showPanel", "assetsPlus"}
     if mode in ("record", "warm", "clear", "archive", "limited"):
         allow.update(("trackRuns", "mapGuide"))
-    if mode in ("sceneSeed", "sceneOff"):
+    if mode in ("sceneSeed", "sceneOff", "adaptSeed", "adaptOff"):
         allow.remove("assetsPlus")
     if mode == "sceneHidden":
         allow.remove("showPanel")
@@ -76,6 +76,8 @@ def html_for(mode):
     checks = (ROOT / "test-plus-dock.js").read_text("utf8") + "\n" + (ROOT / "test-plus-client.js").read_text("utf8")
     if mode.startswith("scene"):
         checks = (ROOT / "test-plus-scene.js").read_text("utf8")
+    if mode.startswith("adapt"):
+        checks = (ROOT / "test-plus-adaptive.js").read_text("utf8")
     body = '<body><p id="result">START</p><img src="/hold"><script>'
     return (html.replace("<script>", "<script>" + setup +
             "</script><script>", 1) + body + checks + "</script></body></html>").encode()
@@ -145,10 +147,13 @@ if __name__ == "__main__":
         try:
             suite(("before", "default", "late", "record", "warm", "off", "rollback", "clear", "archive", "limited"))
             suite(("sceneSeed", "sceneLearn", "sceneOff", "sceneHidden", "sceneSleep", "sceneRepeat", "sceneEmpty"))
+            suite(("adaptSeed", "adapt1", "adapt2", "adapt3", "adaptOff", "adaptCheck"))
         finally:
             site.shutdown()
     assert REQUESTS.count("/assets/img/sp/old.png") == 1, REQUESTS
     assert REQUESTS.count("/resultmulti/content/index/11111111111") == 5, REQUESTS
     assert len([p for p in REQUESTS if p.endswith("/scene.png")]) == 5, REQUESTS
+    assert not any("/smart-fixture/" in p for p in REQUESTS), "预热误发网络请求"
+    print("PASS 自适应预热、四场景三轮调整与持久化")
     print("PASS 场景学习、重开、前台命中、快速切换、关闭与清空")
     print("PASS 浮窗拖动与记忆、升级、重开、去重、关闭、回退、分库清理、历史上限和存储不可用")

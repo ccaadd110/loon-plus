@@ -9,7 +9,7 @@
   window.addEventListener('error',evt=>fixture.errors.push(evt.message))
   window.addEventListener('unhandledrejection',evt=>fixture.errors.push(String(evt.reason)))
   window.mockPlus=fixture
-  if (location.search.startsWith('?scene')) trackSceneReads(fixture)
+  if (/^[?](scene|adapt)/.test(location.search)) trackSceneReads(fixture)
   if(location.search==='?late') {
     const open=indexedDB.open.bind(indexedDB)
     indexedDB.open=(name,...args)=>{

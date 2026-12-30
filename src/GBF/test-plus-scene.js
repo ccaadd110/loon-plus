@@ -74,7 +74,9 @@
     await image(party)
     const saved=await list('fight')
     assert(saved?.length===2 && saved.some(item=>item.url===shared),'学习通用目录')
-    assert(saved.every(row=>Object.keys(row).sort().join()==='score,url'),'索引最小化')
+    assert(saved.every(row=>Object.keys(row).sort().join()==='age,lag,score,url'),'索引最小化')
+    assert(saved.every(row=>row.age===0 && row.score===2 && row.lag>=0 && row.lag<=96),'索引值范围')
+    assert(!JSON.stringify(saved).includes('11111111111'),'排除战斗编号')
     location.hash='quest/assist'
     window.dispatchEvent(new Event('hashchange'))
     location.hash='mypage'
@@ -149,7 +151,10 @@
     await until(async()=>!(await query(store('pictures').count())),'清空图片')
     panel().querySelector('.plus-entry').click()
     await until(()=>body().includes('实际用到 0 / 0'),'清空本页统计')
-    for(const name of ['fight','home','rescue','party']) assert(!await list(name),'残余 '+name)
+    for(const name of ['fight','home','rescue','party']) {
+      assert(!await list(name),'残余 '+name)
+      assert(!await query(store('usage').get('gbf-plus-budget-v1:'+name)),'调整结果未清空')
+    }
   }
   async function empty() {
     await openPanel()

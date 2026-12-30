@@ -22,7 +22,7 @@ export function indexRows(value,accept) {
 }
 
 // 只查询有限条元数据，所有后续操作都在 IDB 回调中发起。
-function checked(table,urls,finish) {
+export function checked(table,urls,finish) {
   let remaining=urls.size
   const valid=new Set()
   for (const url of urls) {

@@ -28,9 +28,10 @@ function fits(api,entry,remaining) {
   return api.valid(entry) && entry.blob.size>0 && entry.blob.size<=Math.min(maxImage,remaining)
 }
 
-async function prepare(api,row,remaining) {
+export async function prepare(api,row,remaining) {
   const entry=await api.read(row.url)
   if (!api.live() || api.present(row.url) || !fits(api,entry,remaining)) return
+  if (api.room && entry.blob.size>api.room()) return
   if (!api.remember(row.url,entry)) return
   return entry.blob
 }
@@ -57,7 +58,7 @@ export function preload(api,items,meter) {
 }
 
 // 先看索引再读原图。失效的网址直接略过，绝不在预热路径补发网络请求。
-async function metadata(api,profile) {
+export async function metadata(api,profile) {
   if (!profile.length) return []
   const table=api.db.transaction('meta').objectStore('meta')
   return Promise.all(profile.map(row=>result(table.get(row.url))))
