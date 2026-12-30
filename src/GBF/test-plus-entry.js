@@ -10,14 +10,14 @@
       if(fn())return
       await sleep(35)
     }
-    throw Error(body().slice(-250))
+    throw Error(String(fn)+'|'+mock.errors.join(',')+'|'+rows.length+'|'+rows.at(-1)?.slice(51)+'|'+body().match(/本机诊断.{0,40}/))
   }
   const rows=[]
   mock.preflight=(url,options)=>{
     if(url!=='/favicon.ico')return
     const value=options.headers['X-GBF-Metrics']
     if(value) rows.push(value.split(',').map(Number))
-    const headers={'X-GBF-Plus':'entry-v1'}
+    const headers={'X-GBF-Plus':'entry-v2'}
     return Promise.resolve(new Response(value?'saved':'ready',{headers}))
   }
   async function run() {
@@ -37,8 +37,31 @@
     await wait(()=>body().includes('本机诊断 · 已存入 Loon'))
     check(rows.length===1,'重复发送')
     const [row]=rows
-    check(row.length===22 && row.every(Number.isInteger),'格式错误')
+    check(row.length===78 && row.every(Number.isInteger),'格式错误')
     check(row[0]>100 && row[1]>=1 && row[8]>=1 && row[13]>=1,'进场统计错误 '+row.join(','))
+    verify(row)
+    await cycle(row)
+  }
+  function verify(row) {
+    check(row[25]===1&&row[26]>=row[0]&&row[29]<30000&&row[33]>=row[29]&&row[33]<30000&&row[75]<30000,'首接口 '+row.slice(25,35))
+    check(row[77]===Math.round(row[29]-row[75])||Math.abs(row[77]-row[29]+row[75])===1,'文档计时')
+  }
+  async function cycle(row) {
+    const request=path=>fetch(path).then(r=>r.text())
+    await request('/raid/normal_attack_result.json')
+    await request('/raid/ability_result.json')
+    await sleep(10200)
+    check(rows.some(r=>r[51]===10000&&r[55]===1&&r[58]===1),'追踪窗口 '+rows.at(-1).slice(51))
+    location.hash='#result_multi/11'
+    await sleep(120)
+    await request('/result_multi/index')
+    await wait(()=>rows.at(-1)[61]===1)
+    location.hash='#quest/assist'
+    await sleep(120)
+    await request('/quest/assist')
+    await wait(()=>rows.at(-1)[64]===1)
+    check(rows.every(r=>r[22]===row[22]&&r[23]===row[23]),'误新增场次')
+    check(rows.at(-1)[67]<30000&&rows.at(-1)[68]<30000,'缺结算或救援')
     check(mock.errors.length===0,mock.errors.join(' '))
   }
   run().then(()=>{out.textContent='PASS'},e=>{out.textContent='FAIL '+e.message}).finally(()=>fetch('/done'))

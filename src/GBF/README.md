@@ -1,4 +1,4 @@
-# GBF Plus 1.9.2 使用与验证
+# GBF Plus 1.9.3 使用与验证
 
 在 Loon 更新 [GBF Plus 订阅](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/GBF-SkyLeap-ZH.lpx)，用原来的 SkyLeap 书签完整刷新。轻点贴边的延迟按钮，再点「资源 · 战绩 · 掉落 · 地图」。面板顶部的刷新按钮只更新面板数据。
 
@@ -34,11 +34,17 @@
 
 ### 本机诊断
 
-在「资源」中查看本次进场的耗时。从开始监测战斗到攻击按钮可见，只计窗口内开始且已完成、已观察到的样本，最多 2048 条。接口指可见的同源有效请求。读图指前台本地命中等待，取图从实际发起到读完，可能由浏览器缓存提供。解码等待只覆盖插件接管的 IMG。每类按时间并集计算，各类之间仍可重叠。未覆盖时间含末段和未观察到的工作，不能直接归因于 CPU、网络或汉化。零值也可能表示缺测。进场预热数字是按钮出现时的快照，后续会继续变化。
+在「资源」中查看最近一次进场。1.9.3 将原来的探测窗口与更早的进场时间轴分开。
 
-「本机诊断」默认关闭。启用后还需要「资源缓存增强」和 Loon 脚本。有效进场后先向同源 `/favicon.ico` 发专用探测，确认 [Loon 脚本](../../Scripts/GBF-Plus-entry.js) 就绪后再经同一路径用请求头传 22 个限幅整数。不带 Cookie、来源页、账号、网址、战斗号、正文或掉落，拒绝重定向。若探测后规则突然失效，数字可能随图标请求到达游戏站。脚本不向游戏返回历史。此数据受页面和本机环境影响，只供排查。
+- 整页进战从导航开始计算，单独列出文档首字节、接收完成、监测安装和图库就绪后开始探测的时刻。页内进战优先参考路由前 3 秒内最近的可信触摸或点击，无法关联时从路由开始。近期触摸只是假设，与本次进场可能无关。
+- 记录首个同源接口调用、浏览器资源计时起点、requestStart、首字节和读取完成。发送前准备包含浏览器排队、建连等，无法单独分解。另列 XHR 打开、战斗开始接口、场景元素与画布首次检测、最后已完成响应至按钮的时间。场景标记不表示画面已绘制。调用早于挂钩、同类请求并发无法唯一配对、浏览器不给字段时用「—」。按钮出现时未返回的调用单计，稍后可补齐资源时间。
+- 首接口前把可见文档、脚本、动画资源和浏览器支持的长任务区间取并集，单列最长帧间隔。未归因部分可能包括初始化、等待游戏调度或未观察到的任务，时间重叠不能证明阻塞。最多各留 1024 条调用和计时样本，额外样本只记数量。
+- 按钮出现时先保存，再观察最多 10 秒实际用图，提前离场按真实窗口结算。攻击、技能、结算、返回救援接口按同页观察到的资源分类汇总。切后台、整页重载或跳出流程后不跨页关联，尾段可能缺失。时长限幅至 29999 毫秒，新字段缺测不参与统计。
+- 原指标保留。从开始监测战斗到攻击按钮可见，只计窗口内开始且已完成、已观察到的样本，最多 2048 条。接口指可见的同源有效请求。读图指前台本地命中等待，取图从实际发起到读完，可能由浏览器缓存提供。解码等待只覆盖插件接管的 IMG。每类按时间并集计算，各类之间仍可重叠。未覆盖时间含末段和未观察到的工作，不能直接归因于 CPU、网络或汉化。零值也可能表示缺测。进场预热数字是按钮出现时的快照，后续会继续变化。
 
-手机只在 `GBFPlusEntry192` 保存最近五场的写入时刻和数字，两个入口合计。24 小时后再次读写时清除过期项。已授权的 Loon MCP 可用 [单次读取脚本](../../tools/read-gbf-entry.js) 读取，返回按先后排序的统计和距今分钟数，不需开启抓包。该脚本不装入游戏。关闭开关后完整刷新所有标签停止写入，原数据仍按上述方式过期。要立即清除，可在 Loon 脚本存储里移除该专用键。
+「本机诊断」默认关闭。启用后还需要「资源缓存增强」和 Loon 脚本。有效进场后先向同源 `/favicon.ico` 发专用探测，确认 [Loon 脚本](../../Scripts/GBF-Plus-entry.js) 就绪后再经同一路径用请求头传 78 个限幅整数，含本场临时随机合并标记和修订次序。不带 Cookie、来源页、账号、网址、战斗号、正文或掉落，拒绝重定向。若探测后规则突然失效，数字可能随图标请求到达游戏站。脚本不向游戏返回历史。此数据受页面和本机环境影响，只供排查。
+
+手机在 `GBFPlusEntry193` 保留最近 20 场，两个入口合计。同场按修订号原位更新，按首次写入计时。24 小时后再次读写时清理。已授权的 Loon MCP 可用[单次读取脚本](../../tools/read-gbf-entry.js)合并读取旧版 `GBFPlusEntry192` 剩余的有效记录，最多输出 20 场、相对分钟数和分项样本量、中位数、P95（最近秩）。按场统计，接口分类按每场均值汇总，样本少时 P95 可能就是最大值。不同起点比较前要区分整页、触摸和路由。脚本不装入游戏，不返回合并标记，不用抓包。关闭开关后完整刷新所有标签停止写入。可在 Loon 脚本存储移除这两个专用键立即清除。
 
 #### Wi-Fi 判断与流量
 
@@ -89,8 +95,8 @@
 ## 升级和回退
 
 1. 使用旧版的玩家直接更新订阅即可。网络断开或 VPN 断开前无须还原图片。
-2. 遇到问题可以逐项关闭新增功能再完整刷新。需要完全回退时，停用当前订阅后再导入[上一版 1.9.1](https://raw.githubusercontent.com/ccaadd110/loon-plus/85499d253c40a53128665dfed7ffb5a740d5d3f1/Plugins/GBF-SkyLeap-ZH.lpx)、[1.9.0](https://raw.githubusercontent.com/ccaadd110/loon-plus/f3e5f5d18f6afa7cf39f4b779dc109b63806f731/Plugins/GBF-SkyLeap-ZH.lpx)、[1.8.0](https://raw.githubusercontent.com/ccaadd110/loon-plus/0763cc90c4a93b788b491180194e5dd6b215e8cd/Plugins/GBF-SkyLeap-ZH.lpx)、[1.7.0](https://raw.githubusercontent.com/ccaadd110/loon-plus/1071cec6127743c05e6958f37f16cde59241fcb6/Plugins/GBF-SkyLeap-ZH.lpx)、[1.6.1](https://raw.githubusercontent.com/ccaadd110/loon-plus/3853a347ddfd3f87d97a91a56a01165315cbeb29/Plugins/GBF-SkyLeap-ZH.lpx)、[1.6.0](https://raw.githubusercontent.com/ccaadd110/loon-plus/2ca6df54fba9df446428d70a3406e55c19dbc357/Plugins/GBF-SkyLeap-ZH.lpx) 或[旧版 1.2.1-beta.7](https://raw.githubusercontent.com/ccaadd110/loon-plus/cb89e44dc64694e99cd5fd77d5fc81b52fc31658/Plugins/GBF-SkyLeap-ZH.lpx)。请勿同时启用两份插件。
-3. 1.9.1 至 1.8.0 可复用图库，超过 48 张的战斗档位在旧版会重置。1.7.0 可以读取原图库和每个场景的前 24 个索引，忽略调整结果。在 1.7 继续学习会把该场景索引缩回 24 个，原图片不受影响。1.6.1 忽略场景索引，继续使用原图库、战绩、资源和悬浮窗位置。1.6.0 可继续使用原有战绩和资源库，忽略悬浮窗位置。1.2.1-beta.7 不会管理新增的两个库。希望清理新增数据时请在回退前分别清理。只有降到无法识别共享图片的 1.1 等旧版本，才需要先还原独立图片。
+2. 遇到问题可以逐项关闭新增功能再完整刷新。需要完全回退时，停用当前订阅后再导入[上一版 1.9.2](https://raw.githubusercontent.com/ccaadd110/loon-plus/1846521b81b51fab3cb273ba975eed4a441853cb/Plugins/GBF-SkyLeap-ZH.lpx)、[1.9.1](https://raw.githubusercontent.com/ccaadd110/loon-plus/85499d253c40a53128665dfed7ffb5a740d5d3f1/Plugins/GBF-SkyLeap-ZH.lpx)、[1.9.0](https://raw.githubusercontent.com/ccaadd110/loon-plus/f3e5f5d18f6afa7cf39f4b779dc109b63806f731/Plugins/GBF-SkyLeap-ZH.lpx)、[1.8.0](https://raw.githubusercontent.com/ccaadd110/loon-plus/0763cc90c4a93b788b491180194e5dd6b215e8cd/Plugins/GBF-SkyLeap-ZH.lpx)、[1.7.0](https://raw.githubusercontent.com/ccaadd110/loon-plus/1071cec6127743c05e6958f37f16cde59241fcb6/Plugins/GBF-SkyLeap-ZH.lpx)、[1.6.1](https://raw.githubusercontent.com/ccaadd110/loon-plus/3853a347ddfd3f87d97a91a56a01165315cbeb29/Plugins/GBF-SkyLeap-ZH.lpx)、[1.6.0](https://raw.githubusercontent.com/ccaadd110/loon-plus/2ca6df54fba9df446428d70a3406e55c19dbc357/Plugins/GBF-SkyLeap-ZH.lpx) 或[旧版 1.2.1-beta.7](https://raw.githubusercontent.com/ccaadd110/loon-plus/cb89e44dc64694e99cd5fd77d5fc81b52fc31658/Plugins/GBF-SkyLeap-ZH.lpx)。请勿同时启用两份插件。
+3. 1.9.2 可直接复用图库和已有预热设置。1.9.1 至 1.8.0 可复用图库，超过 48 张的战斗档位在旧版会重置。1.7.0 可以读取原图库和每个场景的前 24 个索引，忽略调整结果。在 1.7 继续学习会把该场景索引缩回 24 个，原图片不受影响。1.6.1 忽略场景索引，继续使用原图库、战绩、资源和悬浮窗位置。1.6.0 可继续使用原有战绩和资源库，忽略悬浮窗位置。1.2.1-beta.7 不会管理新增的两个库。希望清理新增数据时请在回退前分别清理。只有降到无法识别共享图片的 1.1 等旧版本，才需要先还原独立图片。
 
 ## 验证
 

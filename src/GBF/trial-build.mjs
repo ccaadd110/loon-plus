@@ -145,7 +145,7 @@ function monitor(stable) {
   const code=read('trial-timing.js').replaceAll('speed.api','getSpeed().api')
   const result=stable ? read('api-errors.js')+`
     let ux;
-    const errors=watchErrors(()=>ux);
+    const errors=watchErrors(()=>ux,trace);
     window.__gbfUX7Start=init=>{
       delete window.__gbfUX7Start;
       try { ux=init({update,kindOf:errors.kindOf}); } catch {}
@@ -156,7 +156,7 @@ function monitor(stable) {
     'return {requestTiming,resetTiming,latencyRows,latencyLabel}'
   const source=stable?patch(code,'recent.push({ms,',
     'ux?.request(e.startTime,e.duration,gameType(path));recent.push({ms,'):code
-  return 'window.__gbfTime6=(getSpeed,update)=>{\n'+source+'\n'+result+'};'
+  return 'window.__gbfTime6=(getSpeed,update,trace)=>{\n'+source+'\n'+result+'};'
 }
 export function trialPlugin(base=read('release/GBF-SkyLeap-ZH.lpx'),stable=false,decorate=code=>code) {
   const release=base.split('\n')

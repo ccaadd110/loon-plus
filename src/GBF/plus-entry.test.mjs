@@ -7,9 +7,9 @@ import {publish} from './plus-local-report.mjs'
 
 const script=readFileSync(new URL('../../Scripts/GBF-Plus-entry.js',import.meta.url),'utf8')
 const url='https://game.granbluefantasy.jp/favicon.ico'
-const sample=Array.from({length:22},(_,i)=>i)
+const sample=Array.from({length:78},(_,i)=>i)
 const live=()=>true
-const headers={'X-GBF-Plus':'entry-v1'}
+const headers={'X-GBF-Plus':'entry-v2'}
 function device() {
   const db=new Map(),seen=[]
   let now=1
@@ -45,13 +45,13 @@ test('不把进场前、已取消或下一轮请求记入本场',async()=>{
   assert.deepEqual([450,1,280,280,70,200],rows[0].slice(0,6))
   assert.equal(150,rows[0][17])
 })
-test('两次无凭据 GET，同源标记，固定数字，滚动五场，按条过期',async()=>{
+test('两次无凭据 GET，同源标记，固定数字，滚动二十场，按条过期',async()=>{
   const d=device()
-  for(let i=1;i<=6;i++) {
+  for(let i=1;i<=21;i++) {
     d.time(i)
-    assert.ok(await publish(d.run,[i,...sample.slice(1)],live))
+    assert.ok(await publish(d.run,sample.map((n,k)=>k===0||k===22?i:n),live))
   }
-  assert.equal(12,d.seen.length)
+  assert.equal(42,d.seen.length)
   for (const {target,options:o} of d.seen) {
     assert.equal('/favicon.ico',target)
     assert.deepEqual(['GET','omit','no-referrer','error','same-origin','no-store'],
@@ -59,12 +59,12 @@ test('两次无凭据 GET，同源标记，固定数字，滚动五场，按条�
     assert.equal(undefined,o.body)
   }
   const rows=()=>JSON.parse([...d.db.values()][0])
-  assert.equal(5,rows().length)
+  assert.equal(20,rows().length)
   assert.equal(2,rows()[0][1][0])
   d.time(86400003)
   assert.equal('ready',await d.run(url,{headers}).text())
-  assert.equal(3,rows().length)
-  d.time(86400006)
+  assert.equal(18,rows().length)
+  d.time(86400021)
   d.run(url,{headers})
   assert.equal(0,d.db.size)
 })
@@ -99,9 +99,38 @@ test('MCP 阅读器只返回数值和相对分钟数，清理过期条目',async
     runInNewContext(reader,{$persistentStore:store,Date:{now:()=>now},console:{log:v=>{output=v}},$done(){}})
     return JSON.parse(output.substring(7))
   }
-  const [result]=read(180001)
-  assert.deepEqual([3,...sample],Object.values(result))
+  const {summary,rows:[result]}=read(180001)
+  assert.deepEqual([3,...sample.slice(0,22),...sample.slice(25)],Object.values(result))
+  assert.deepEqual({n:1,median:29,p95:29},summary.firstCall)
   assert.equal(1,d.db.size)
-  assert.deepEqual([],read(86400001))
+  assert.deepEqual([],read(86400001).rows)
   assert.equal(0,d.db.size)
+})
+
+test('相同匿名标记合并，乱序更新不覆盖最新结果，旧版隔离',async()=>{
+  const d=device()
+  const save=rev=>publish(d.run,sample.map((v,i)=>i===24?rev:v),live)
+  await save(1)
+  d.time(2)
+  await save(4)
+  await save(2)
+  const records=JSON.parse(d.db.get('GBFPlusEntry193'))
+  assert.equal(1,records.length)
+  assert.equal(1,records[0][0])
+  assert.equal(4,records[0][1][24])
+  const legacy={'X-GBF-Plus':'entry-v1','X-GBF-Metrics':sample.slice(0,22).join(',')}
+  assert.equal('saved',await d.run(url,{headers:legacy}).text())
+  assert.equal(2,d.db.size)
+})
+test('20 场统计不计未测，最近秩 P95，兼容 192，隐藏合并标记',()=>{
+  const reader=readFileSync(new URL('../../tools/read-gbf-entry.js',import.meta.url),'utf8')
+  const rows=Array.from({length:20},(_,i)=>[i+1,sample.map((v,k)=>k===26?i+1:k===29?30000:v)])
+  const read=k=>JSON.stringify(k.endsWith('192')?[[0,sample.slice(0,22)]]:rows)
+  let report
+  runInNewContext(reader,{$persistentStore:{read},Date:{now:()=>100},
+    console:{log:v=>{report=JSON.parse(v.slice(7))}},$done(){}})
+  assert.equal(20,report.rows.length)
+  assert.deepEqual({n:20,median:10.5,p95:19},report.summary.ready)
+  assert.deepEqual({n:0},report.summary.firstCall)
+  assert.equal(null,report.rows[0].firstCall)
 })

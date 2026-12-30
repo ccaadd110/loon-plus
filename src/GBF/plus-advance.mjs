@@ -189,6 +189,7 @@ function events(ctx,net,guard) {
   function pause(value) {
     if (value===suspended) return
     suspended=value
+    if(value)ctx.probe.suspend?.()
     navigate('pause')
   }
   function release() {
@@ -214,7 +215,7 @@ function attach(kit,settings) {
   const {api,info,ui,active}=settings
   const stats=advanceStats(),guard=protection(),enabled=!!kit.wifi
   const send=kit.report?row=>kit.report(row,active):null
-  kit.probe=probe(send,ui.refresh)
+  kit.probe=probe(send,ui.refresh,kit.timeline)
   const ctx={api,info,stats,active,enabled,probe:kit.probe,refresh:ui.refresh,error:ui.error}
   api.claim=stats.claim
   api.reclaim=(size,keep)=>reclaim(api,stats,{size,keep})

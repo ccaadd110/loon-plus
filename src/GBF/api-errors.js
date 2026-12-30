@@ -1,4 +1,4 @@
-function category(input) {
+function category(input,trace) {
   try {
     let source;
     if (typeof input === 'string' || input instanceof URL) source=input;
@@ -7,7 +7,7 @@ function category(input) {
     const url=new URL(source,document.baseURI);
     if (url.origin!==location.origin) return;
     const path=apiPath({initiatorType:'fetch',name:url.origin+url.pathname});
-    if (path) return gameType(path);
+    if (path) return {name:gameType(path),kind:trace?.phase(path)};
   } catch {}
 }
 function outcome(code,name) {
@@ -34,7 +34,7 @@ function observeFetch(hooks){
     const original=window.fetch;
     if(typeof original!=='function')return;
     window.fetch=function(...args) {
-      const kind=category(args[0]);
+      const kind=category(args[0],hooks.trace);
       if(!kind)return nonGame(()=>Reflect.apply(original,this,args),args);
       const record=recorder(kind);
       let pending;
@@ -68,7 +68,9 @@ function observeXHR(hooks){
     const {open,send}=proto;
     proto.open=function(...args) {
       const result=Reflect.apply(open,this,args);
-      kinds.set(this,category(args[1]));
+      const meta=category(args[1],hooks.trace);
+      if(meta) meta.open=performance.now();
+      kinds.set(this,meta);
       return result;
     };
     proto.send=function(...args) {
@@ -85,17 +87,20 @@ function observeXHR(hooks){
 }
 
 // 仅保留同源游戏接口的分类和数字。请求和响应体都由原调用方处理。
-function watchErrors(getPanel=()=>null) {
+function watchErrors(getPanel=()=>null,trace) {
   const kinds = new WeakMap();
   let stats = empty();
   const enabled = [];
   function empty() {
     return {total:0,client:0,server:0,network:0,timeout:0,cancel:0,last:''};
   }
-  function recorder(kind) {
-    const current=stats,start=performance.now();
+  function recorder(meta) {
+    const current=stats,start=performance.now(),kind=meta.name;
+    let call;
+    try {call=trace?.sent(meta,start);} catch {}
     const end=getPanel()?.begin();
     return (code,name)=>{
+      if(call)call.finished=true;
       end?.();
       if(current!==stats)return;
       const key=outcome(code,name);
@@ -118,8 +123,8 @@ function watchErrors(getPanel=()=>null) {
       '仅统计同源接口，不检查响应正文'
     ];
   }
-  const hooks={getPanel,enabled,recorder,kinds};
+  const hooks={getPanel,enabled,recorder,kinds,trace};
   try {observeFetch(hooks);} catch {}
   try {observeXHR(hooks);} catch {}
-  return {rows,kindOf:x=>kinds.get(x),reset(){stats=empty();}};
+  return {rows,kindOf:x=>kinds.get(x)?.name,reset(){stats=empty();}};
 }

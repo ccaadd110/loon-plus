@@ -3,9 +3,9 @@ import {Script} from 'node:vm'
 import assert from 'node:assert/strict'
 import {officialPlugin} from './trial-build.mjs'
 
-export const releaseVersion='1.9.2'
+export const releaseVersion='1.9.3'
 const wifiRule="request if ${assetsPlus} == true && ${wifiPrefetch} == true && ${request.method} == \"GET\" && ${request.header['X-GBF-Plus']} == \"wifi-v1\" && ${url} ~= /^https:\\/\\/(?:gbf\\.game\\.mbga\\.jp|game\\.granbluefantasy\\.jp)(?::443)?\\/favicon\\.ico$/ then script(\"https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Scripts/GBF-Plus-wifi.js?v="+releaseVersion+"\") with timeout=2, tag=\"GBF Plus Wi-Fi\""
-const entryRule=wifiRule.replace('wifiPrefetch','localReport').replace('wifi-v1','entry-v1')
+const entryRule=wifiRule.replace('wifiPrefetch','localReport').replace('wifi-v1','entry-v2')
   .replace('GBF-Plus-wifi.js','GBF-Plus-entry.js').replace('GBF Plus Wi-Fi','GBF Plus Entry')
 const head='<head data-gbf-b3="120">'
 const quote=String.fromCharCode(96)
@@ -96,6 +96,7 @@ function expanded(base) {
 
 function instrument(src) {
   const add=(before,after)=>{src=replaceOnce(src,before,after)}
+  add('__gbfTime6?.(()=>speed,()=>update())','__gbfTime6?.(()=>speed,()=>update(),kit?.timeline)')
   add('runtime?.asset(e);requestTiming(e);','runtime?.asset(e);if(requestTiming(e))kit?.probe?.api(e);')
   add('||await read(key);','||await read(key);if(entry&&!entry.memory)kit?.probe?.image(1,stamp);')
   add('info?.headers();','const headAt=performance.now();info?.headers();')
@@ -131,6 +132,7 @@ function additions(stage) {
   const assets=compile(learn+"import {resources} from './plus-resources.mjs'",scenes?'resources(kit,attachScenes)':'resources(kit)')
   const scripts=[['assetsPlus',assets]]
   if (stage>=9) {
+    scripts.push(['assetsPlus',compile("import {timeline} from './plus-timeline.mjs'",'timeline(kit)')])
     scripts.push(['assetsPlus',compile("import {advance} from './plus-advance.mjs'",'advance(kit)')])
     scripts.push(['wifiPrefetch',compile('','kit.wifi=true')])
     scripts.push(['localReport',compile("import {report} from './plus-local-report.mjs'",'report(kit)')])
@@ -157,7 +159,7 @@ function options(stage) {
   const intro=stage>=8?'按场景自动调节本地预热并统计收益':stage===7?'按场景预热本地图片并统计实际复用':'仅预热本地常用图'
   const lines=['assetsPlus = switch,true,type=boolean,tag=资源缓存增强,desc='+intro+'，复用符合条件的语音、音效和版本化译文。关闭不影响原图库。']
   if (stage>=9) lines.push('wifiPrefetch = switch,true,type=boolean,tag=Wi-Fi 智能预取,desc=需开启资源缓存增强。只在确认连接 Wi-Fi 时提前读取清单中的公开图片，每场景最多 4 张或 2 MiB，整页最多 6 MiB。关闭保留本地预热。')
-  if (stage>=9) lines.push('localReport = switch,false,type=boolean,tag=本机诊断,desc=需资源增强和脚本。进场后仅存最近 5 场计时数字，24 小时后读写清除。探测后若规则突然失效，数字可能随图标请求到达游戏站。')
+  if (stage>=9) lines.push('localReport = switch,false,type=boolean,tag=本机诊断,desc=需资源增强和脚本。仅存最近 20 场的计时与计数，24 小时后读写清除。探测后若规则突然失效，数字可能随图标请求到达游戏站。')
   const tag=stage>=5?'战斗与掉落统计':'战斗统计'
   if (stage>=4) lines.push('trackRuns = switch,false,type=boolean,tag='+tag+
     ',desc=开启后只读战斗开始和结算，在游戏站点本地保存摘要。最多 180 天或 2 万场，关闭后保留历史。')

@@ -33,9 +33,34 @@ export function summarize(rows,total,round) {
     round?.prepared||0,round?.used||0,(round?.byCount||0)+(round?.bySize||0),Number(rows.length===cap)]
 }
 
+function detail(n) {
+  if(n.length!==78)return []
+  const show=i=>n[i]===30000?'—':n[i]
+  const origin=['','整页','近期触摸','路由'][n[25]]
+  return [origin+'起算至按钮 '+show(26)+' ms · 路由 / 探测 '+show(27)+' / '+show(28),
+    '文档首字节 / 收完 / 监测安装 '+[74,75,76].map(show).join(' / ')+' ms',
+    '文档收完至首接口 '+show(77)+' ms',
+    '首接口 · 调用 / 资源开始 / 发送 '+[29,30,31].map(show).join(' / ')+' ms',
+    '首字节 / 读完 '+show(32)+' / '+show(33)+' ms · 未返回 '+n[34],
+    '战斗开始接口 调用 / 读完 '+show(70)+' / '+show(71)+' ms',
+    '首接口前 JS / 动画 / 长任务 '+[41,42,46].map(show).join(' / ')+' ms',
+    '含文档并集 '+show(43)+' ms · 未归因 '+show(44)+' ms',
+    '调用前最长帧间隔 '+show(45)+' ms · 发送前准备 '+show(72)+' ms',
+    '进场 JS / 动画覆盖 '+show(36)+' / '+show(39)+' ms',
+    '场景元素 / 画布出现 '+show(47)+' / '+show(48)+' ms',
+    '最后响应至按钮 '+show(49)+' ms · 丢弃 '+show(50),
+    '按钮后观察 '+show(51)+' ms · 累计用到 '+n[53]+' / '+n[52],
+    '接口次数 · 平均 / 最慢 (ms)',
+    ...['攻击','技能','结算','救援'].map((name,i)=>{
+      const k=55+3*i
+      return name+' '+n[k]+' · '+show(k+1)+' / '+show(k+2)
+    }),
+    '— 表示未测，资源重叠不能证明阻塞']
+}
+
 export function entryRows(n,status) {
   if (!n) return ['进场分段 · 等待有效战斗','本机诊断 · '+status]
-  return ['进场至攻击按钮 · '+n[0]+' ms'+(n[21]?' · 样本已截断':''),
+  return [...detail(n),'探测至攻击按钮 · '+n[0]+' ms'+(n[21]?' · 样本已截断':''),
     '接口 '+n[1]+' 次 · 覆盖 '+n[2]+' ms',
     '最慢接口 '+n[3]+' · 首字节 / 接收 '+n[4]+' / '+n[5]+' ms',
     '本地读取 '+n[6]+' 次 · 覆盖 '+n[7]+' ms',
@@ -54,7 +79,7 @@ function interval(start,kind,times) {
   const known=sent>=from && head>=sent && head<=to && head>0
   return {kind,from:from-start,to:to-start,first:known?head-sent:0,body:known?to-head:0}
 }
-export function probe(send,refresh) {
+export function probe(send,refresh,trace) {
   let current,latest,status=send?'待命':'已关闭'
   function log(kind,data) {
     if (!current || current.rows.length>=cap) return
@@ -77,11 +102,16 @@ export function probe(send,refresh) {
     current=null
     if (total===null || !session) return
     const row=summarize(session.rows,total,round)
+    if(trace)return trace.finish({base:row,round,write})
+    write(row)
+  }
+  function write(row) {
     latest=row
+    refresh()
     if (!send) return
     status='等待 Loon'
     Promise.resolve().then(()=>send(row)).then(ok=>received(row,ok),()=>received(row,false))
   }
-  function reset() {current=latest=null;status=send?'待命':'已关闭'}
-  return {api,image,begin(start){current={start,rows:[]}},end,reset,rows:()=>entryRows(latest,status)}
+  function reset() {trace?.reset();current=latest=null;status=send?'待命':'已关闭'}
+  return {api,image,suspend:()=>trace?.reset(),begin(start){trace?.begin(start);current={start,rows:[]}},end,reset,rows:()=>entryRows(latest,status)}
 }

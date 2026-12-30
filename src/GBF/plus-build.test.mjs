@@ -25,12 +25,12 @@ function select(url,opts) {
 test('1.3 至 1.9 分阶段构建且规则可解析',()=>{
   for(const k of [3,4,5,6,7,8,9]) {
     const p=k===9?output:buildPlus(base,k)
-    assert.ok(p.includes('#!version = '+(k===9?'1.9.2':k===6?'1.6.1':'1.'+k+'.0')))
+    assert.ok(p.includes('#!version = '+(k===9?'1.9.3':k===6?'1.6.1':'1.'+k+'.0')))
     assert.equal(k>=6,p.includes('gbf-plus-dock-v1'))
     assert.equal(k>=7,p.includes('免前台读库'))
     assert.equal(k>=8,p.includes('gbf-plus-budget-v1:'))
     assert.equal(k>=9,p.includes('wifiPrefetch = switch,true,'))
-    assert.equal(k>=9,p.includes('GBF-Plus-wifi.js?v=1.9.2'))
+    assert.equal(k>=9,p.includes('GBF-Plus-wifi.js?v=1.9.3'))
     assert.ok(p.includes('assetsPlus = switch,true,'))
     assert.equal(k>=4,p.includes('trackRuns = switch,false,'))
     assert.equal(k>=5,p.includes('刻之流砂'))
@@ -45,7 +45,7 @@ test('1.3 至 1.9 分阶段构建且规则可解析',()=>{
 test('保留所有解密域名、汉化、图标、样式及缓存响应头',()=>{
   const common=body=>body.split('\n').filter(line=>/^(hostname|#!icon) = |gbf-zh-295" src|data-gbf-sheet type=|response.header.set/.test(line))
   assert.deepEqual(common(old),common(output))
-  assert.ok(output.includes('localReport = switch,false,') && output.includes('GBF-Plus-entry.js?v=1.9.2'))
+  assert.ok(output.includes('localReport = switch,false,') && output.includes('GBF-Plus-entry.js?v=1.9.3'))
   assert.equal(7,output.split('\n').filter(line=>line.includes(' = switch,')).length)
   assert.equal(1,output.split('\n').filter(line=>line.includes('gbf-plus-battles-v1')).length)
 })

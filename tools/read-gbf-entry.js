@@ -1,32 +1,62 @@
-// 仅供已授权的 Loon MCP 单次执行。不要作为复写脚本安装。
-// 只读取 GBFPlusEntry192，按写入次序返回最多五场，不输出原始存储或绝对时间。
-(function () {
-  const key='GBFPlusEntry192',now=Date.now()
+// 仅供已授权的 Loon MCP 单次执行。只返回性能数值，不输出原始时间、合并标记或修订号。
+{
+  const now=Date.now()
   const labels=['total','apiCount','apiCoverage','apiLongest','apiFirstByte','apiBody',
     'localCount','localCoverage','fetchCount','fetchCoverage','fetchLongest','fetchHeaders','fetchBody',
     'decodeCount','decodeCoverage','overlap','unobserved','tail','prepared','used','omitted','truncated']
-  function valid(item) {
+  const fields=[...labels,null,null,null,
+    'origin','ready','routeAt','probeAt','firstCall','resourceAt',
+    'sentAt','firstByteAt','firstEndAt','openCalls','jsCount','jsCoverage',
+    'jsMax','animCount','animCoverage','animMax','preJs','preAnim',
+    'preUnion','preOther','preFrameGap','preLongTask','stageAt','canvasAt',
+    'responseToButton','lost','warmMs','laterPrepared','laterUsed','laterOmitted',
+    'attackCount','attackMean','attackMax','skillCount','skillMean','skillMax',
+    'resultCount','resultMean','resultMax','rescueCount','rescueMean','rescueMax',
+    'resultAfterRoute','rescueAfterRoute','firstKind','startCallAt','startEndAt','beforeSend',
+    'firstOpenAt','docHead','docEnd','installed','afterDocument']
+  function valid(item,size) {
     if (!Array.isArray(item) || !Number.isInteger(item[0])) return false
     if (now<item[0] || now-item[0]>=86400000) return false
     const row=item[1]
-    return Array.isArray(row) && row.length===labels.length &&
+    return Array.isArray(row) && row.length===size &&
       row.every(n=>Number.isInteger(n)&&n>=0&&n<=30000)
   }
-  function read() {
+  function read(key,size,count) {
     const raw=$persistentStore.read(key)
     if (!raw) return []
     const parsed=JSON.parse(raw)
-    if (!Array.isArray(parsed)) throw Error()
-    const entries=parsed.slice(-5).filter(valid).map(item=>[item[0],item[1]])
-    if (!entries.length) $persistentStore.remove(key)
-    else if (entries.length!==parsed.length) $persistentStore.write(JSON.stringify(entries),key)
-    return entries.map(([t,row])=>{
-      const fields={minutesAgo:Math.floor((now-t)/60000)}
-      labels.forEach((name,i)=>{fields[name]=row[i]})
-      return fields
-    })
+    if(!Array.isArray(parsed))throw Error()
+    const rows=parsed.slice(-count).filter(item=>valid(item,size)).map(([t,v])=>[t,v])
+    if(!rows.length)$persistentStore.remove(key)
+    else if(rows.length!==parsed.length)$persistentStore.write(JSON.stringify(rows),key)
+    return rows
   }
-  try {console.log('GBF192 '+JSON.stringify(read()))}
-  catch {console.log('GBF192 unavailable')}
+  function unpack([t,row]) {
+    const data={minutesAgo:Math.floor((now-t)/60000)}
+    row.forEach((v,i)=>{
+      if(fields[i])data[fields[i]]=i>=25&&v===30000?null:v
+    })
+    return data
+  }
+  function metrics(rows,key) {
+    const values=rows.map(row=>row[key]).filter(Number.isFinite).sort((a,b)=>a-b)
+    const n=values.length
+    if(!n)return {n}
+    const median=(values[(n-1)>>1]+values[n>>1])/2
+    return {n,median,p95:values[Math.ceil(n*0.95)-1]}
+  }
+  function report() {
+    const old=read('GBFPlusEntry192',labels.length,5)
+    const fresh=read('GBFPlusEntry193',fields.length,20)
+    const rows=old.concat(fresh).sort((a,b)=>a[0]-b[0]).slice(-20).map(unpack)
+    const summary={}
+    for(const key of ['ready','docEnd','afterDocument','firstCall','preOther','beforeSend','startCallAt','responseToButton',
+      'attackMean','skillMean','resultMean','rescueMean','resultAfterRoute','rescueAfterRoute']){
+      summary[key]=metrics(rows,key)
+    }
+    return {summary,rows}
+  }
+  try {console.log('GBF193 '+JSON.stringify(report()))}
+  catch {console.log('GBF193 unavailable')}
   $done({})
-})()
+}
