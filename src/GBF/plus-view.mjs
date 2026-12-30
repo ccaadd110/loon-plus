@@ -11,6 +11,12 @@ async function assets(ctx,container) {
   const rows=kit.assetRows()
   container.append(el('b',rows[0]))
   for (const text of rows.slice(1)) container.append(el('div',text))
+  if (kit.sceneDetails) {
+    container.append(el('h3','本页预热 · 用到 / 提前读入'))
+    for (const row of kit.sceneDetails()) container.append(el('div',row))
+    container.append(note('按预热来源统计。同一份预热图首次成功复用记一次，重复显示不累加。预热仍需后台读库，不代表省下联网流量。'))
+    container.append(note('每个场景在本机记住最多 24 个常用图片索引，随「清空 B3」一起清除。'))
+  }
   container.append(el('h3','本地文件'))
   try {
     for (const text of await kit.usage()) container.append(el('div',text))

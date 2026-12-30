@@ -22,15 +22,16 @@ function select(url,opts) {
   }).join('\n')
 }
 
-test('1.3 至 1.6 分阶段构建且规则可解析',()=>{
-  for(const k of [3,4,5,6]) {
-    const p=k===6?output:buildPlus(base,k)
+test('1.3 至 1.7 分阶段构建且规则可解析',()=>{
+  for(const k of [3,4,5,6,7]) {
+    const p=k===7?output:buildPlus(base,k)
     assert.ok(p.includes('#!version = '+(k===6?'1.6.1':'1.'+k+'.0')))
-    assert.equal(k===6,p.includes('gbf-plus-dock-v1'))
+    assert.equal(k>=6,p.includes('gbf-plus-dock-v1'))
+    assert.equal(k===7,p.includes('免前台读库'))
     assert.ok(p.includes('assetsPlus = switch,true,'))
     assert.equal(k>=4,p.includes('trackRuns = switch,false,'))
     assert.equal(k>=5,p.includes('刻之流砂'))
-    assert.equal(k===6,p.includes('mapGuide = switch,false,'))
+    assert.equal(k>=6,p.includes('mapGuide = switch,false,'))
     for(const row of rules(p)) {
       assert.ok(Buffer.byteLength(row)<=32766)
       for(const match of row.matchAll(/<script>(.+?)<\/script>/g)) new Script(match[1])
@@ -55,6 +56,8 @@ test('双入口各 32 种开关组合，关闭战绩和地图后不注入相应�
       assert.equal(opts[1],p.includes('plus-entry'))
       assert.equal(opts[1],p.includes('gbf-plus-dock-v1'))
       assert.equal(opts[2],p.includes('gbf-plus-resources-v1'))
+      assert.equal(opts[2],p.includes('免前台读库'))
+      assert.equal(opts[2],p.includes('gbf-plus-scene-v1:'))
       assert.equal(opts[3],p.includes('gbf-plus-battles-v1'))
       assert.equal(opts[3],p.includes('result_data'))
       assert.equal(opts[4],p.includes('current_node_id'))

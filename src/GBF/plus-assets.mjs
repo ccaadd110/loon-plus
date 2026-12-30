@@ -85,13 +85,13 @@ export function candidates(rows, now) {
     .sort((a,b) => b.heat-a.heat || b.used-a.used)
 }
 
-function recentImages(api) {
+export function recentImages(api) {
   return new Promise((ok,fail) => {
     const req = api.db.transaction('meta').objectStore('meta').index('used').openCursor(null,'prev')
     const list = []
     req.onerror = () => fail(req.error)
     req.onsuccess = () => {
-      if (!req.result || list.length >= 64) return ok(list)
+      if (!req.result || list.length >= 64 || !api.live()) return ok(list)
       list.push(req.result.value)
       req.result.continue()
     }

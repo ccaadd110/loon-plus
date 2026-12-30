@@ -9,6 +9,7 @@
   window.addEventListener('error',evt=>fixture.errors.push(evt.message))
   window.addEventListener('unhandledrejection',evt=>fixture.errors.push(String(evt.reason)))
   window.mockPlus=fixture
+  if (location.search.startsWith('?scene')) trackSceneReads(fixture)
   if(location.search==='?late') {
     const open=indexedDB.open.bind(indexedDB)
     indexedDB.open=(name,...args)=>{
@@ -38,3 +39,16 @@
     return Promise.resolve(response)
   }
 })()
+
+function trackSceneReads(fixture) {
+  fixture.reads=[]
+  if (location.search==='?sceneSleep') {
+    Object.defineProperty(window,'requestIdleCallback',{value:undefined})
+    Object.defineProperty(window,'cancelIdleCallback',{value:undefined})
+  }
+  const read=IDBObjectStore.prototype.get
+  IDBObjectStore.prototype.get=function(key) {
+    if (this.name==='pictures' && this.transaction.objectStoreNames.length===2) fixture.reads.push(key)
+    return read.apply(this,arguments)
+  }
+}

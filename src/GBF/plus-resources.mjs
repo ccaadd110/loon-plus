@@ -79,7 +79,15 @@ function resourceCounters() {
 }
 function format(n) { return (n/1048576).toFixed(2)+' MiB' }
 
-export function resources(kit) {
+function usageSummary(kit,files) {
+  kit.usage=async()=>{
+    const [sound,zh]=await files.usage()
+    return ['语音与音效  '+format(sound.bytes)+' / 64 MiB  ·  '+sound.count+' 份',
+      '汉化数据  '+format(zh.bytes)+' / 16 MiB  ·  '+zh.count+' 份']
+  }
+}
+
+export function resources(kit,scenes) {
   const files=depot()
   let stats=resourceCounters(), audio
   const error=()=>{ stats.errors++ }
@@ -102,22 +110,20 @@ export function resources(kit) {
       audio?.add(entry)
     }
   }
-  kit.warm=api=>{
+  const sound=()=>warmSound().catch(error)
+  if (scenes) scenes(kit,{error,sound})
+  else kit.warm=api=>{
     if (document.hidden || !api.live()) return
     warmImages(api,stats).catch(error)
-    warmSound().catch(error)
+    sound()
   }
   kit.assetRows=()=>[
     '资源增强 · 本页命中 / 新存',
     '语音 '+stats.voice.join(' / ')+' · 音效 '+stats.se.join(' / '),
     '译文 '+stats.zh.join(' / ')+' · 异常 '+stats.errors,
-    '本地预热 '+stats.warm+' 张 · '+format(stats.warmBytes)
+    ...(kit.sceneRows?.()||['本地预热 '+stats.warm+' 张 · '+format(stats.warmBytes)])
   ]
-  kit.usage=async()=>{
-    const [sound,zh]=await files.usage()
-    return ['语音与音效  '+format(sound.bytes)+' / 64 MiB  ·  '+sound.count+' 份',
-      '汉化数据  '+format(zh.bytes)+' / 16 MiB  ·  '+zh.count+' 份']
-  }
+  usageSummary(kit,files)
   kit.clearAssets=async()=>{
     audio?.clear()
     await files.clear()

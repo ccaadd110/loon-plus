@@ -3,7 +3,7 @@ import {Script} from 'node:vm'
 import assert from 'node:assert/strict'
 import {officialPlugin} from './trial-build.mjs'
 
-export const releaseVersion='1.6.1'
+export const releaseVersion='1.7.0'
 const head='<head data-gbf-b3="120">'
 const quote=String.fromCharCode(96)
 const descriptions={
@@ -29,7 +29,27 @@ function waitForSheets(source) {
 }
 
 // 旧版本测试使用原入口。新构建不改变旧图库格式和去重实现。
-export function connect(code) {
+function sceneBridge(code) {
+  const warm='runtime?.markDb();'
+  const bridge='try{kit?.start?.({db,live:()=>db&&!bypass,valid:usable,accept:key=>target(key)?.key===key,'+
+    'present:key=>hot.has(key)||pending.has(key),read:key=>runtime.local(key,k=>pictureAt(k,false)),'+
+    'remember:(key,v)=>{remember(key,v);return hot.get(key)===v},refresh:()=>update(),idle:fn=>runtime.afterLoad(fn)})}catch{}'
+  const insert=(anchor,more)=>{code=replaceOnce(code,anchor,anchor+more)}
+  insert(warm,bridge)
+  code=replaceOnce(code,'    const entry = await read(key);','    demand.place=kit?.place?.();const entry=await read(key);')
+  insert('return { blob: entry.blob, previous: entry.page !== page,','place:demand.place,')
+  insert('try { save(key, record, kind);','result.place=demand.place;')
+  insert('function recordReuse(result, key) {','if(result.place&&!result.counted)kit?.shown?.(key,result);')
+  insert('    job.dispose = dispose;', 'const unwatch=kit?.watch?.(el,{key:job.key,link},result);')
+  insert('function dispose(broken) {','unwatch?.();')
+  insert('function cool(){','kit?.release?.();')
+  insert('    bypass = !bypass;','kit?.pause?.(bypass);')
+  insert('function resetSession() {','kit?.resetScenes?.();')
+  insert("'', '【概览】', ...overview(),","...(kit?.sceneDetails?['预热来源 · 用到 / 提前读入',...kit.sceneDetails()]:[]),")
+  return code
+}
+
+export function connect(code,scenes=false) {
   const start='window.__gbfImagesBeta=true;'
   const warm='runtime?.markDb();'
   const panel='shadow.append(style, tab, details);'
@@ -37,7 +57,8 @@ export function connect(code) {
   const overview='function overview() {\n  return ['
   code=waitForSheets(code)
   code=replaceOnce(code,start,start+'const kit=window.__gbfPlus16;delete window.__gbfPlus16;')
-  code=replaceOnce(code,warm,warm+
+  if (scenes) code=sceneBridge(code)
+  else code=replaceOnce(code,warm,warm+
     'const epoch=generation;runtime?.afterLoad(()=>{try{kit?.warm?.({db,live:()=>db&&!bypass&&epoch===generation,'+
     'valid:usable,present:key=>hot.has(key)||pending.has(key)||!target(key),read:key=>pictureAt(key,false),remember})}catch{}});')
   code=replaceOnce(code,panel,panel+'try{kit?.attach?.({shadow,details,nav,tab})}catch{}')
@@ -60,7 +81,9 @@ function compile(imports,call) {
 }
 
 function additions(stage) {
-  const assets=compile("import {resources} from './plus-resources.mjs'",'resources(kit)')
+  const scenes=stage>=7
+  const learn=scenes?"import {attachScenes} from './plus-scene-controller.mjs';":''
+  const assets=compile(learn+"import {resources} from './plus-resources.mjs'",scenes?'resources(kit,attachScenes)':'resources(kit)')
   const scripts=[['assetsPlus',assets]]
   let deps="import {view} from './plus-view.mjs';", tabs=[]
   if (stage>=4) {
@@ -76,12 +99,13 @@ function additions(stage) {
     deps+="import {mapView} from './plus-map-view.mjs';import {dock} from './plus-dock.mjs';"
     tabs.push('map:mapView')
   }
-  scripts.push(['showPanel',compile(deps,'view(kit,{'+tabs.join(',')+'}'+(stage===6?',dock':'')+')')])
+  scripts.push(['showPanel',compile(deps,'view(kit,{'+tabs.join(',')+'}'+(stage>=6?',dock':'')+')')])
   return scripts
 }
 
 function options(stage) {
-  const lines=['assetsPlus = switch,true,type=boolean,tag=资源缓存增强,desc=仅预热本地常用图，复用符合条件的语音、音效和版本化译文。关闭不影响原图库。']
+  const intro=stage>=7?'按场景预热本地图片并统计实际复用':'仅预热本地常用图'
+  const lines=['assetsPlus = switch,true,type=boolean,tag=资源缓存增强,desc='+intro+'，复用符合条件的语音、音效和版本化译文。关闭不影响原图库。']
   const tag=stage>=5?'战斗与掉落统计':'战斗统计'
   if (stage>=4) lines.push('trackRuns = switch,false,type=boolean,tag='+tag+
     ',desc=开启后只读战斗开始和结算，在游戏站点本地保存摘要。最多 180 天或 2 万场，关闭后保留历史。')
@@ -103,16 +127,16 @@ function insert(plugin,scripts) {
   return replaceOnce(plugin,boot,[boot,...linesAdded].join('\n'))
 }
 
-export function buildPlus(base,stage=6) {
-  assert.ok([3,4,5,6].includes(stage))
-  const version=stage===6?releaseVersion:'1.'+stage+'.0'
-  let body=officialPlugin(base,connect)
+export function buildPlus(base,stage=7) {
+  assert.ok([3,4,5,6,7].includes(stage))
+  const version=stage>=7?releaseVersion:stage===6?'1.6.1':'1.'+stage+'.0'
+  let body=officialPlugin(base,code=>connect(code,stage>=7))
   body=replaceOnce(body,'#!version = 1.2.0','#!version = '+version)
   body=replaceOnce(body,'1.2.0 正式',version+' 正式')
   body=replaceOnce(body,body.split('\n').find(line=>line.startsWith('#!desc = ')),
-    '#!desc = 碧蓝幻想增强插件。'+descriptions[stage])
+    '#!desc = 碧蓝幻想增强插件。'+descriptions[Math.min(stage,6)])
   body=replaceOnce(body,'\n\n[Rewrite]','\n'+options(stage).join('\n')+'\n\n[Rewrite]')
-  if (stage===6) body=replaceOnce(body,'关闭仅隐藏浮标，缓存和汉化设置不变。',
+  if (stage>=6) body=replaceOnce(body,'关闭仅隐藏浮标，缓存和汉化设置不变。',
     '轻点看详情，拖动贴边并在本站记住位置。关闭仅隐藏悬浮窗。')
   body=insert(body,additions(stage))
   for (const line of body.split('\n')) assert.ok(Buffer.byteLength(line)<=32766,'单条规则超过 32766 字节')
