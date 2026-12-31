@@ -35,6 +35,7 @@ function scheduler(api,info,ui) {
   async function run(id) {
     const active=()=>id===token && live()
     if (!active()) return
+    if(api.launchBusy?.())return schedule()
     const {place,meter,book}=info,initial=first
     if (!initial && !place.name) return
     first=false
@@ -139,11 +140,12 @@ export function attach(kit,support,mode) {
   kit.sceneLimit=mode.limit
   kit.start=api=>{
     const refresh=()=>{api.refresh();kit.notify?.('assets')}
+    api.launchBusy=kit.waitForLaunch
     const view=session(api,{...support,refresh,advanced:kit.advanced},mode)
     kit.place=view.place
     kit.sceneRows=view.rows
     kit.sceneDetails=view.details
-    kit.pause=view.pause
+    kit.pause=value=>{kit.sleeping=value;view.pause(value)}
     kit.release=view.release
     kit.resetScenes=view.clear
     kit.shown=view.track

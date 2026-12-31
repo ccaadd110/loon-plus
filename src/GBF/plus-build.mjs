@@ -3,9 +3,9 @@ import {Script} from 'node:vm'
 import assert from 'node:assert/strict'
 import {officialPlugin} from './trial-build.mjs'
 
-export const releaseVersion='1.9.4'
+export const releaseVersion='1.9.5'
 const wifiRule="request if ${assetsPlus} == true && ${wifiPrefetch} == true && ${request.method} == \"GET\" && ${request.header['X-GBF-Plus']} == \"wifi-v1\" && ${url} ~= /^https:\\/\\/(?:gbf\\.game\\.mbga\\.jp|game\\.granbluefantasy\\.jp)(?::443)?\\/favicon\\.ico$/ then script(\"https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Scripts/GBF-Plus-wifi.js?v="+releaseVersion+"\") with timeout=2, tag=\"GBF Plus Wi-Fi\""
-const entryRule=wifiRule.replace('wifiPrefetch','localReport').replace('wifi-v1','entry-v3')
+const entryRule=wifiRule.replace('wifiPrefetch','localReport').replace('wifi-v1','entry-v4')
   .replace('GBF-Plus-wifi.js','GBF-Plus-entry.js').replace('GBF Plus Wi-Fi','GBF Plus Entry')
 const head='<head data-gbf-b3="120">'
 const quote=String.fromCharCode(96)
@@ -170,6 +170,15 @@ function options(stage) {
   return lines
 }
 
+function languageHint(plugin) {
+  const tag=plugin.match(/<script defer id="gbf-zh-295" src="([^"]+)" integrity="([^"]+)"/)
+  assert.ok(tag && tag[1]==='https://blhx.danmu9.com/blhxfy/extension.user.js')
+  const link='<link rel="preload" as="script" href="'+tag[1]+'" integrity="'+tag[2]+'" crossorigin="anonymous" referrerpolicy="no-referrer">'
+  const anchor=plugin.split('\n').find(row=>row.includes('response.body.replace(/'+head+'/i, '))
+  const prefix=anchor.split(quote)[0].replace('response if ','response if '+String.fromCharCode(36)+'{enableZH} == true && ')
+  return replaceOnce(plugin,'\n[Script]', '\n'+prefix+quote+head+link+quote+')\n\n[Script]')
+}
+
 function insert(plugin,scripts) {
   const marker='response.body.replace(/'+head+'/i, '
   const lines=plugin.split('\n')
@@ -198,6 +207,7 @@ export function buildPlus(base,stage=9) {
     '轻点看详情，拖动贴边并在本站记住位置。关闭仅隐藏悬浮窗。')
   body=insert(body,additions(stage))
   if (stage>=9) body=replaceOnce(body,'[MitM]','[Script]\n'+wifiRule+'\n'+entryRule+'\n\n[MitM]')
+  if(stage>=9)body=languageHint(body)
   for (const line of body.split('\n')) assert.ok(Buffer.byteLength(line)<=32766,'单条规则超过 32766 字节')
   return body
 }

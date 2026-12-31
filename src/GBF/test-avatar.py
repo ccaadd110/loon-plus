@@ -18,6 +18,8 @@ def header():
     for line in path.read_text('utf8').splitlines():
         if not line.startswith('response if ') or 'body.replace(/<head' not in line:
             continue
+        if '<link rel="preload"' in line:
+            continue
         pattern = re.search(r'body.replace\(/(.+?)/i?, ',line)[1]
         page = re.sub(pattern,lambda _:line.split(chr(96))[1],page,count=1)
     page += '<meta id="gbf-b3-display" name="gbf-panel" content="on">'

@@ -23,6 +23,8 @@ def inject(html, plugin, host):
     for rule in plugin.splitlines():
         if not rule.startswith('response if ') or 'response.body.replace' not in rule:
             continue
+        if '<link rel="preload"' in rule:
+            continue
         target = re.search(r'~= /(.+?)/ then',rule)[1]
         if not re.match(target,host):
             continue

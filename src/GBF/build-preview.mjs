@@ -19,7 +19,8 @@ assert.ok(output.includes('提前就绪并用到') && output.includes('wifiPrefe
 assert.ok(output.includes('译文内存复用') && output.includes('译文请求重叠'))
 assert.ok(output.includes('慢请求提示 8 秒') && output.includes('已在内存 '))
 assert.ok(output.includes('副本重绑')&&output.includes('原图恢复'))
-assert.equal(output.split('response if ${enableZH} == true && ').length,3)
+assert.equal(output.split('response if ${enableZH} == true && ').length,4)
+assert.equal(1,output.split('<link rel="preload" as="script"').length-1)
 for (const label of ['显示等待估算','首屏 · 整页导航','驻留解码图前三','最慢分类','操作与切页','同源接口瀑布','汉化 XHR 交回','前台帧间隔']) assert.ok(output.includes(label))
 mkdirSync(dir,{recursive:true})
 if(existsSync(target)){

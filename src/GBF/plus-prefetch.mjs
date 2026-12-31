@@ -98,6 +98,7 @@ export function prefetch(config) {
     timer=null
     const visit=scope.current()
     if (!scope.allowed()||!visit.queue.size) return
+    if (api.launchBusy?.())return schedule()
     if (api.busy()) {
       if (++retries<=maxRetries) schedule()
       return

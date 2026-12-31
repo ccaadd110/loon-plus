@@ -15,12 +15,15 @@
     'resultAfterRoute','rescueAfterRoute','firstKind','startCallAt','startEndAt','beforeSend',
     'firstOpenAt','docHead','docEnd','installed','afterDocument',
     'zhResourceEnd','zhLoad','zhWindow','zhAttributed','zhCalls','zhSyncMax','zhWallMax',
-    'interactive','domReady','loopMax','loopSlow','loopFrom','loopTo','deferred','warmSlices','linked']
+    'interactive','domReady','loopMax','loopSlow','loopFrom','loopTo','deferred','warmSlices','linked',
+    'parseMs','deferMs','dispatchMs','requireMs','configMs','mainMs','gameCssMs','translationMs',
+    'gameScriptMs','outsideScriptMs','outsideCssMs','priority','imageHolds','scriptHints']
+  const direct=['format','duration','ttfb','receive','resultReady','call','status','prepare','source']
   function valid(item,size) {
     if (!Array.isArray(item) || !Number.isInteger(item[0])) return false
     if (now<item[0] || now-item[0]>=86400000) return false
     const row=item[1]
-    return Array.isArray(row) && (row.length===size||size===fields.length&&row.length===78) &&
+    return Array.isArray(row) && (row.length===size||size===fields.length&&[78,94,9].includes(row.length)) &&
       row.every(n=>Number.isInteger(n)&&n>=0&&n<=30000)
   }
   function read(key,size,count) {
@@ -40,6 +43,11 @@
     })
     return data
   }
+  function unpackDirect([t,row]) {
+    const data={minutesAgo:Math.floor((now-t)/60000)}
+    row.forEach((v,i)=>{data[direct[i]]=v===30000?null:v})
+    return data
+  }
   function metrics(rows,key) {
     const values=rows.map(row=>row[key]).filter(Number.isFinite).sort((a,b)=>a-b)
     const n=values.length
@@ -50,15 +58,19 @@
   function report() {
     const old=read('GBFPlusEntry192',labels.length,5)
     const fresh=read('GBFPlusEntry193',fields.length,20)
-    const rows=old.concat(fresh).sort((a,b)=>a[0]-b[0]).slice(-20).map(unpack)
+    const recent=old.concat(fresh).sort((a,b)=>a[0]-b[0]).slice(-20)
+    const rows=recent.filter(item=>item[1].length!==9).map(unpack)
+    const quick=recent.filter(item=>item[1].length===9).map(unpackDirect)
     const summary={}
-    for(const key of ['ready','docEnd','afterDocument','firstCall','preOther','beforeSend','startCallAt','responseToButton',
+    for(const key of ['parseMs','deferMs','dispatchMs','ready','docEnd','afterDocument','firstCall','preOther','beforeSend','startCallAt','responseToButton',
       'attackMean','loopMax','zhWindow','zhSyncMax','skillMean','resultMean','rescueMean','resultAfterRoute','rescueAfterRoute']){
       summary[key]=metrics(rows,key)
     }
-    return {summary,rows}
+    const priorities={}
+    for(const {priority} of rows)if(priority)priorities[priority]=(priorities[priority]||0)+1
+    return {summary,rows,priorities,quick,quickSummary:metrics(quick,'duration')}
   }
-  try {console.log('GBF194 '+JSON.stringify(report()))}
-  catch {console.log('GBF194 unavailable')}
+  try {console.log('GBF195 '+JSON.stringify(report()))}
+  catch {console.log('GBF195 unavailable')}
   $done({})
 }

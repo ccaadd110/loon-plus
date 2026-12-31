@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | Bilibili 去广告 Plus | 0.3.2 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FBilibili-Plus.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/Bilibili-Plus.lpx) | 19 项独立开关，覆盖开屏、推荐、暂停、评论、动态、搜索、直播、会员推广、追番与影视页等 |
 | 知乎去广告 Plus | 0.6.0 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FZhihu-Reader-Plus.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/Zhihu-Reader-Plus.lpx) | 6 个分组开关，覆盖开屏、推荐、关注、热榜、搜索、翻页、正文底部和评论区 |
-| GBF Plus | 1.9.4 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FGBF-SkyLeap-ZH.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/GBF-SkyLeap-ZH.lpx) | SkyLeap 汉化、图片去重、场景预测、Wi-Fi 智能预取与性能监控，可选本机战绩、掉落报表和地图辅助 |
+| GBF Plus | 1.9.5 | [导入](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2Fccaadd110%2Floon-plus%2Fmain%2FPlugins%2FGBF-SkyLeap-ZH.lpx) · [订阅地址](https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Plugins/GBF-SkyLeap-ZH.lpx) | SkyLeap 汉化、图片去重、场景预测、Wi-Fi 智能预取与性能监控，可选本机战绩、掉落报表和地图辅助 |
 
 ## 安装和迁移
 
@@ -46,7 +46,7 @@ GBF 属于非官方测试插件。启用汉化时，第三方脚本可访问游�
 
 19 项过滤默认开启，在插件详情中分别调整。升级后请退出旧播放页再打开。过滤「播放过程推广素材」处理视频进度中的推广，「播放页广告素材」仅处理素材接口。追番和影视各有开关，按广告标记和商业跳转过滤，保留普通卡片。关闭某一开关只停用对应过滤，主机解密范围保持不变。需要停止该插件的全部处理时，请停用插件。
 
-### GBF Plus 1.9.4
+### GBF Plus 1.9.5
 
 更新订阅后，在 SkyLeap 完整刷新游戏首页。轻点屏幕边缘的延迟按钮（暂时没有样本时显示 `GBF`），打开「资源 · 战绩 · 掉落 · 地图」。设置变更需要重新加载游戏页，旧标签里的脚本会继续运行到该页面关闭或刷新。
 
@@ -61,6 +61,8 @@ GBF 属于非官方测试插件。启用汉化时，第三方脚本可访问游�
 | 肉鸽地图辅助 | **关** | 实验功能。打开地图后选目标，查看已知连线上的最少步数和下一步 |
 
 在「资源」查看主页、救援、编成和战斗的预热收益。每个场景最多记住 128 个常用图索引，战斗从 24 张起，其他场景从 12 张起，初始容量 1 MiB。每 3 轮有效样本按实际利用率和遗漏原因调整，战斗最多 96 张，其他场景最多 48 张，容量 0.5–3 MiB。场景预热只用本机图库，联网取新图有单独的开关。完整刷新后保留索引和调整结果，重新统计本页用量。「清空 B3」会一并清除图片、索引与调整结果。
+
+1.9.5 保持原有开关和线路。汉化开启时提前加载同一份校验脚本。资源增强开启时按页面版本预载两个游戏启动依赖，进战首接口前暂缓后台预热。资源面板分段显示初始化、启动资源重叠和优先排查项。跳过战斗页直接返回结算时，单列快速结算候选，避免混入普通进场计时。详见[监测范围与限制](src/GBF/README.md#本机诊断)。
 
 1.9.4 在战斗进场时推迟部分图库维护任务，每批最多预读 4 张战斗图，按实际复用和遗漏调节下一轮数量。新增事件循环延迟、汉化初始化窗口和可用的脚本执行归因。启用本机诊断后，同源同标签页可用最长 10 分钟的临时随机标记补记结算和救援，不存账号、网址和战斗编号。
 

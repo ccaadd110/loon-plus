@@ -1,5 +1,7 @@
 import {ms,phase,resource,phases,cycle} from './plus-phases.mjs'
 import {startup,delays,blocked,translated,startupNumbers} from './plus-startup.mjs'
+import {segment,measure,paused,preload} from './plus-launch.mjs'
+import {quick} from './plus-quick.mjs'
 import {sceneOf} from './plus-scene.mjs'
 
 const clock=()=>performance.now()
@@ -63,6 +65,7 @@ function save(s) {
   const {intro,tail}=phases(s,s.end)
   const warm=s.warm||[0,...s.base.slice(18,21)]
   const row=[...s.base,...s.id,++s.revision,...intro,...warm,...s.stats.numbers(),...tail,...startupNumbers(s)]
+  row.push(...segment(s,row))
   s.hop?.remember(row,row[64]?4:row[61]?3:2)
   s.write(row)
 }
@@ -102,6 +105,7 @@ function stale(s) {
 function hooks(state) {
   const flushZh=startup(state,observe)
   const take=observe('resource',e=>{
+    state.quick.record(e,location.origin)
     if(state.hop?.active()){
       const item=resource(e,location.origin)
       if(item)state.hop.record(item)
@@ -109,6 +113,7 @@ function hooks(state) {
     }
     const s=state.current
     if(!s||s.closed||stale(s))return
+    measure(s,e)
     const row=resource(e,location.origin)
     if(!row||row.to<s.begin)return
     if(s.write)after(s,row)
@@ -122,7 +127,7 @@ function hooks(state) {
   state.flush=()=>{take?.();tasks?.();flushZh?.()}
 }
 function fresh(begin) {
-  return {begin,calls:[],rows:[],lost:0,marks:[],stats:cycle()}
+  return {begin,launch:[],calls:[],rows:[],lost:0,marks:[],stats:cycle()}
 }
 function documentTiming(s) {
   s.installed??=clock()
@@ -141,6 +146,7 @@ function start(state,initial) {
   state.hop?.stop()
   s.hop=state.hop
   s.doc=state.doc
+  s.hints=state.kit.hints
   delays(s)
   if(initial)documentTiming(s)
   watch(s)
@@ -158,12 +164,17 @@ function close(state,discard=false) {
 }
 function navigate(state,initial=false) {
   state.flush()
+  state.quick.stop()
   const scene=sceneOf(location.hash)
   if(scene==='fight'&&!document.hidden)return start(state,initial)
   const s=state.current
   if(!s?.write){
     close(state)
-    return state.hop?.resume(location.hash,initial?0:clock())
+    const at=initial?0:clock()
+    state.hop?.resume(location.hash,at)
+    const mode=initial?performance.getEntriesByType?.('navigation')[0]?.type:''
+    const skip=state.hop?.active()||document.hidden
+    return state.quick.visit(location.hash,at,{skip,initial,mode})
   }
   return nextStage(state,s,scene)
 }
@@ -196,7 +207,9 @@ function listen(state) {
   window.addEventListener('pagehide',()=>close(state),true)
 }
 export function timeline(kit) {
-  const state={hop:kit.hop}
+  const state={hop:kit.hop,kit,quick:quick(kit,()=>!document.hidden&&!kit.sleeping)}
+  try {preload(kit)} catch {}
+  kit.waitForLaunch=()=>paused(state.current,clock())
   hooks(state)
   listen(state)
   navigate(state,true)
@@ -214,7 +227,7 @@ export function timeline(kit) {
     state.flush()
     ready(state.current,data)
   }
-  kit.timeline={phase,sent,begin,finish,reset:()=>close(state,true),
+  kit.timeline={phase,quick:state.quick,sent,begin,finish,reset:()=>{state.quick.stop();close(state,true)},
     hold:()=>blocked(state.current,clock()),
     sync:(sync,total)=>translated(state.current,sync,total),
     clear:()=>state.hop?.stop()}

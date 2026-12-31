@@ -1,3 +1,4 @@
+import {analysis} from './plus-launch.mjs'
 // 只保留当前进场窗口内的数字，四类区间可以交叠。按钮采样精度约 120 ms。
 const cap=2048
 const ms=n=>Math.round(Math.max(0,Math.min(n,30000)))
@@ -34,10 +35,10 @@ export function summarize(rows,total,round) {
 }
 
 function detail(n) {
-  if(n.length!==94)return []
+  if(![94,108].includes(n.length))return []
   const show=i=>n[i]===30000?'—':n[i]
   const origin=['','整页','近期触摸','路由'][n[25]]
-  return [origin+'起算至按钮 '+show(26)+' ms · 路由 / 探测 '+show(27)+' / '+show(28),
+  return [...analysis(n),origin+'起算至按钮 '+show(26)+' ms · 路由 / 探测 '+show(27)+' / '+show(28),
     '文档首字节 / 收完 / 监测安装 '+[74,75,76].map(show).join(' / ')+' ms',
     '文档收完至首接口 '+show(77)+' ms',
     '首接口 · 调用 / 资源开始 / 发送 '+[29,30,31].map(show).join(' / ')+' ms',
@@ -121,5 +122,5 @@ export function probe(send,refresh,trace) {
     Promise.resolve().then(()=>send(row)).then(ok=>received(row,ok),()=>received(row,false))
   }
   function reset() {trace?.reset();trace?.clear?.();current=latest=null;status=send?'待命':'已关闭'}
-  return {api,image,suspend:()=>trace?.reset(),begin(start){trace?.begin(start);current={start,rows:[]}},end,reset,rows:()=>entryRows(latest,status)}
+  return {api,image,suspend:()=>trace?.reset(),begin(start){trace?.begin(start);current={start,rows:[]}},end,reset,rows:()=>[...(trace?.quick?.rows()||[]),...entryRows(latest,status)]}
 }

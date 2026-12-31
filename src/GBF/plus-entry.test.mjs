@@ -7,9 +7,9 @@ import {publish} from './plus-local-report.mjs'
 
 const script=readFileSync(new URL('../../Scripts/GBF-Plus-entry.js',import.meta.url),'utf8')
 const url='https://game.granbluefantasy.jp/favicon.ico'
-const sample=Array.from({length:94},(_,i)=>i)
+const sample=Array.from({length:108},(_,i)=>i)
 const live=()=>true
-const headers={'X-GBF-Plus':'entry-v3'}
+const headers={'X-GBF-Plus':'entry-v4'}
 function device() {
   const db=new Map(),seen=[]
   let now=1
@@ -136,7 +136,7 @@ test('20 场统计不计未测，最近秩 P95，兼容 192，隐藏合并标记
 })
 
 test('跨页增量只能补同一个匿名场次，未知、超时或重复修订不影响其他场次',async()=>{
-  const d=device(),row=Array(94).fill(0)
+  const d=device(),row=Array(108).fill(0)
   const send=(...v)=>publish(d.run,v,live)
   row.splice(22,3,25,55,1)
   await publish(d.run,row,live)
@@ -158,5 +158,29 @@ test('新版接收器保留旧 78 字段，旧请求不能写入新协议',async
   assert.equal('saved',await send('entry-v2'))
   assert.equal('skip',await send('entry-v3'))
   await publish(d.run,sample.map((n,i)=>i===22?130:n),live)
-  assert.deepEqual([78,94],JSON.parse(d.db.get('GBFPlusEntry193')).map(item=>item[1].length))
+  assert.deepEqual([78,108],JSON.parse(d.db.get('GBFPlusEntry193')).map(item=>item[1].length))
+})
+
+test('混合统计兼容 1.9.4，直接结算不改变进战中位数或被补记覆盖',async()=>{
+  const d=device()
+  const prev=sample.slice(0,94)
+  const legacy={'X-GBF-Plus':'entry-v3','X-GBF-Metrics':prev.join(',')}
+  assert.equal('saved',await d.run(url,{headers:legacy}).text())
+  const direct=[1,525,300,220,580,55,200,5,2]
+  assert.ok(await publish(d.run,direct,live))
+  assert.ok(!await publish(d.run,[...direct.slice(0,8),5],live))
+  const current=sample.slice()
+  current[22]=130
+  current[26]=1000
+  current[105]=4
+  assert.ok(await publish(d.run,current,live))
+  const reader=readFileSync(new URL('../../tools/read-gbf-entry.js',import.meta.url),'utf8')
+  let report
+  runInNewContext(reader,{$persistentStore:{read:k=>d.db.get(k)},Date:{now:()=>100},
+    console:{log:v=>{report=JSON.parse(v.slice(7))}},$done(){}})
+  assert.equal(2,report.rows.length)
+  assert.equal(513,report.summary.ready.median)
+  assert.equal(525,report.quickSummary.median)
+  assert.equal(1,report.priorities[4])
+  assert.deepEqual(direct,Object.values(report.quick[0]).slice(1))
 })

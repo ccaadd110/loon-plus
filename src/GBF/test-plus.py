@@ -60,6 +60,8 @@ def load_rule(html, rule, allow):
         return html
     pattern = re.search(r"body.replace\(/(.+?)/i?, ", rule)[1]
     text = rule.split(chr(96))[1]
+    if '<link rel="preload"' in text:
+        return html
     if 'id="gbf-zh-295"' in text:
         text = '<meta id="gbf-zh-295"></head>'
     if "gbf-images-beta-v2" in text:
@@ -78,7 +80,7 @@ def html_for(mode):
         allow.add("wifiPrefetch")
     if mode in ("sceneSeed", "sceneOff", "adaptSeed", "adaptOff", "planSeed"):
         allow.remove("assetsPlus")
-    if mode in ("entry", "hop"):
+    if mode in ("entry", "hop", "quick"):
         allow.add("localReport")
     if mode == "sceneHidden":
         allow.remove("showPanel")
@@ -90,7 +92,7 @@ def html_for(mode):
         html = load_rule(html, line, allow)
     setup = (ROOT / "test-plus-setup.js").read_text("utf8")
     checks = (ROOT / "test-plus-dock.js").read_text("utf8") + "\n" + (ROOT / "test-plus-client.js").read_text("utf8")
-    if mode in ("entry", "hop"):
+    if mode in ("entry", "hop", "quick"):
         checks = (ROOT / "test-plus-entry.js").read_text("utf8")
     if mode == "hop":
         setup += ";sessionStorage.setItem('gbf-plus-hop-v1',JSON.stringify([Date.now()+15000,51,45,2,2]))"
@@ -146,7 +148,7 @@ def check(mode, folder):
     chrome = os.environ.get("PLUS_BROWSER", os.path.join(os.environ.get("ProgramFiles", ""),
                             r"Google\Chrome\Application\chrome.exe"))
     route = "#quest/assist" if mode.startswith("plan") else "#raid_multi/11111111111"
-    if mode == "hop":
+    if mode in ("hop", "quick"):
         route = "#result_multi/11"
     url = SERVER + "/?" + mode + route
     args = [chrome, "--headless", "--no-first-run", "--disable-background-networking", "--disable-gpu",
@@ -174,7 +176,7 @@ if __name__ == "__main__":
         threading.Thread(target=site.serve_forever, daemon=True).start()
         try:
             suite(("before", "default", "late", "record", "warm", "off", "rollback", "clear", "archive", "limited"))
-            suite(("entry", "hop"))
+            suite(("entry", "hop", "quick"))
             suite(("metrics",))
             suite(("sceneSeed", "sceneLearn", "sceneOff", "sceneHidden", "sceneSleep", "sceneRepeat", "sceneEmpty"))
             suite(("adaptSeed", "adapt1", "adapt2", "adapt3", "adaptOff", "adaptCheck"))

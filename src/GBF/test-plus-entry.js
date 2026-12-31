@@ -17,7 +17,7 @@
     if(url!=='/favicon.ico')return
     const value=options.headers['X-GBF-Metrics']
     if(value) rows.push(value.split(',').map(Number))
-    const headers={'X-GBF-Plus':'entry-v3'}
+    const headers={'X-GBF-Plus':'entry-v4'}
     return Promise.resolve(new Response(value?'saved':'ready',{headers}))
   }
   async function run() {
@@ -40,7 +40,7 @@
     await wait(()=>body().includes('本机诊断 · 已存入 Loon'))
     check(rows.length===1,'重复发送')
     const [row]=rows
-    check(row.length===94 && row.every(Number.isInteger),'格式错误')
+    check(row.length===108 && row.every(Number.isInteger),'格式错误')
     check(row[0]>100 && row[1]>=1 && row[8]>=1 && row[13]>=1,'进场统计错误 '+row.join(','))
     check(row[87]>=60&&row[87]<30000&&row[88]>0,'唤醒延迟 '+row.slice(87))
     check(row[78]===30000&&row[80]===30000,'缺测汉化')
@@ -81,6 +81,15 @@
     check(rows[1].slice(0,5).join(',')==='51,45,4,4,1','救援关联')
     check(sessionStorage.getItem('gbf-plus-hop-v1')===null,'救援完成后残留')
   }
-  const start=location.search==='?hop'?hop:run
+  async function quick() {
+    await wait(()=>panel()?.querySelector('.plus-entry'))
+    await fetch('/resultmulti/content/index/123').then(r=>r.text())
+    await wait(()=>rows.length===1)
+    await fetch('/resultmulti/content/index/123').then(r=>r.text())
+    await sleep(150)
+    check(rows.length===1&&rows[0].length===9&&rows[0][8]===1,'快速结算重复或缺失')
+    check(!sessionStorage.getItem('gbf-plus-hop-v1'),'快速结算不应创建跨页标记')
+  }
+  const start=location.search==='?quick'?quick:location.search==='?hop'?hop:run
   start().then(()=>{out.textContent='PASS'},e=>{out.textContent='FAIL '+e.message}).finally(()=>fetch('/done'))
 }

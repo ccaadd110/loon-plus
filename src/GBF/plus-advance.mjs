@@ -115,7 +115,7 @@ async function yieldForeground(api,active) {
 
 async function stage(ctx,goal) {
   const {api,active}=ctx
-  if (!await yieldForeground(api,active)) return
+  if (api.launchBusy?.() || !await yieldForeground(api,active)) return
   const list=await shortlist(ctx,goal)
   if (!list) return
   const groups=goal==='animation'?[]:[[list.small,'next']]
@@ -149,6 +149,7 @@ function schedule(context) {
       const timer=setTimeout(async()=>{
         waiting.delete(timer)
         if (!active()) return
+        if (ctx.api.launchBusy?.())return queue(what,100)
         if (what==='result' && !finishSoon()) return queue('result',900)
         try {await stage(ctx,what)} catch {if (active()) ctx.error()}
         if (active()) ctx.refresh()
