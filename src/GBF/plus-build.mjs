@@ -3,10 +3,17 @@ import {Script} from 'node:vm'
 import assert from 'node:assert/strict'
 import {officialPlugin} from './trial-build.mjs'
 
-export const releaseVersion='1.9.5'
+export const releaseVersion='1.9.6'
 const wifiRule="request if ${assetsPlus} == true && ${wifiPrefetch} == true && ${request.method} == \"GET\" && ${request.header['X-GBF-Plus']} == \"wifi-v1\" && ${url} ~= /^https:\\/\\/(?:gbf\\.game\\.mbga\\.jp|game\\.granbluefantasy\\.jp)(?::443)?\\/favicon\\.ico$/ then script(\"https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Scripts/GBF-Plus-wifi.js?v="+releaseVersion+"\") with timeout=2, tag=\"GBF Plus Wi-Fi\""
-const entryRule=wifiRule.replace('wifiPrefetch','localReport').replace('wifi-v1','entry-v4')
+const entryRule=wifiRule.replace('wifiPrefetch','localReport').replace('wifi-v1','entry-v5')
   .replace('GBF-Plus-wifi.js','GBF-Plus-entry.js').replace('GBF Plus Wi-Fi','GBF Plus Entry')
+function staticRules() {
+  const url='https://raw.githubusercontent.com/ccaadd110/loon-plus/main/Scripts/GBF-Plus-static.js?v='+releaseVersion
+  const path=/^https:\/\/prd-game-a-(?:gbf|granbluefantasy)\.akamaized\.net(?::443)?\/assets(?:_en)?\/[0-9]{8,14}\/(?:js\/(?:vendor\/require|require-config|main)\.js|css\/common\/index\.css)$/
+  const match=' if $'+'{assetsPlus} == true && $'+'{request.method} == "GET" && $'+'{url} ~= '+path
+  const run=' then script("'+url+'") with timeout=3, tag="GBF Plus Static '
+  return ['request'+match+run+'Read"','response'+match+' && $'+'{response.status} == 200'+run+'Write", requires_body=true'].join('\n')
+}
 const head='<head data-gbf-b3="120">'
 const quote=String.fromCharCode(96)
 const descriptions={
@@ -161,6 +168,7 @@ function additions(stage) {
 function options(stage) {
   const intro=stage>=8?'按场景自动调节本地预热并统计收益':stage===7?'按场景预热本地图片并统计实际复用':'仅预热本地常用图'
   const lines=['assetsPlus = switch,true,type=boolean,tag=资源缓存增强,desc='+intro+'，复用符合条件的语音、音效和版本化译文。关闭不影响原图库。']
+  if(stage>=9)lines[0]+='另在 Loon 缓存两条 CDN 的版本化启动脚本和样式，每类仅保留最新一版。'
   if (stage>=9) lines.push('wifiPrefetch = switch,true,type=boolean,tag=Wi-Fi 智能预取,desc=需开启资源缓存增强。只在确认连接 Wi-Fi 时提前读取清单中的公开图片，每场景最多 4 张或 2 MiB，整页最多 6 MiB。关闭保留本地预热。')
   if (stage>=9) lines.push('localReport = switch,false,type=boolean,tag=本机诊断,desc=需资源增强和脚本。最近 20 场诊断保留 24 小时，读写时清理。跨页标记限同标签 10 分钟。探测后若规则突然失效，数字可能随图标请求到达游戏站。')
   const tag=stage>=5?'战斗与掉落统计':'战斗统计'
@@ -206,8 +214,12 @@ export function buildPlus(base,stage=9) {
   if (stage>=6) body=replaceOnce(body,'关闭仅隐藏浮标，缓存和汉化设置不变。',
     '轻点看详情，拖动贴边并在本站记住位置。关闭仅隐藏悬浮窗。')
   body=insert(body,additions(stage))
-  if (stage>=9) body=replaceOnce(body,'[MitM]','[Script]\n'+wifiRule+'\n'+entryRule+'\n\n[MitM]')
-  if(stage>=9)body=languageHint(body)
+  if (stage>=9) body=replaceOnce(body,'[MitM]','[Script]\n'+wifiRule+'\n'+entryRule+'\n'+staticRules()+'\n\n[MitM]')
+  if(stage>=9){
+    body=languageHint(body)
+    const hosts=body.split('\n').find(line=>line.startsWith('hostname = '))
+    body=replaceOnce(body,hosts,hosts+', prd-game-a-gbf.akamaized.net')
+  }
   for (const line of body.split('\n')) assert.ok(Buffer.byteLength(line)<=32766,'单条规则超过 32766 字节')
   return body
 }

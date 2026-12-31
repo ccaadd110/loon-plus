@@ -43,3 +43,13 @@ test('大动画按真实复用热度排序，给前台留空间',()=>{
   assert.deepEqual([8,5],choose(api,args).large.map(x=>x.heat))
   assert.equal(0,choose({...api,room:()=>500000},args).large.length)
 })
+
+test('高复用且仍有条数遗漏才突破 96，战斗最多 128，回落时不再加量',()=>{
+  const high={prepared:96,used:92,byCount:20}
+  const state={...start(),amount:96}
+  assert.equal(96,run(state,high,2).amount)
+  assert.equal(104,run(state,high).amount)
+  assert.equal(128,run(state,high,30).amount)
+  assert.equal(96,run(state,{...high,used:70}).amount)
+  assert.equal(96,run(state,{...high,byCount:0}).amount)
+})

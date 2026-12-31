@@ -7,9 +7,9 @@ import {publish} from './plus-local-report.mjs'
 
 const script=readFileSync(new URL('../../Scripts/GBF-Plus-entry.js',import.meta.url),'utf8')
 const url='https://game.granbluefantasy.jp/favicon.ico'
-const sample=Array.from({length:108},(_,i)=>i)
+const sample=Array.from({length:116},(_,i)=>i)
 const live=()=>true
-const headers={'X-GBF-Plus':'entry-v4'}
+const headers={'X-GBF-Plus':'entry-v5'}
 function device() {
   const db=new Map(),seen=[]
   let now=1
@@ -100,7 +100,7 @@ test('MCP 阅读器只返回数值和相对分钟数，清理过期条目',async
     return JSON.parse(output.substring(7))
   }
   const {summary,rows:[result]}=read(180001)
-  assert.deepEqual([3,...sample.slice(0,22),...sample.slice(25)],Object.values(result))
+  assert.deepEqual([3,...sample.slice(0,22),...sample.slice(25),'1.9.6'],Object.values(result))
   assert.deepEqual({n:1,median:29,p95:29},summary.firstCall)
   assert.equal(1,d.db.size)
   assert.deepEqual([],read(86400001).rows)
@@ -136,7 +136,7 @@ test('20 场统计不计未测，最近秩 P95，兼容 192，隐藏合并标记
 })
 
 test('跨页增量只能补同一个匿名场次，未知、超时或重复修订不影响其他场次',async()=>{
-  const d=device(),row=Array(108).fill(0)
+  const d=device(),row=Array(116).fill(0)
   const send=(...v)=>publish(d.run,v,live)
   row.splice(22,3,25,55,1)
   await publish(d.run,row,live)
@@ -158,7 +158,7 @@ test('新版接收器保留旧 78 字段，旧请求不能写入新协议',async
   assert.equal('saved',await send('entry-v2'))
   assert.equal('skip',await send('entry-v3'))
   await publish(d.run,sample.map((n,i)=>i===22?130:n),live)
-  assert.deepEqual([78,108],JSON.parse(d.db.get('GBFPlusEntry193')).map(item=>item[1].length))
+  assert.deepEqual([78,116],JSON.parse(d.db.get('GBFPlusEntry193')).map(item=>item[1].length))
 })
 
 test('混合统计兼容 1.9.4，直接结算不改变进战中位数或被补记覆盖',async()=>{
@@ -166,9 +166,9 @@ test('混合统计兼容 1.9.4，直接结算不改变进战中位数或被补�
   const prev=sample.slice(0,94)
   const legacy={'X-GBF-Plus':'entry-v3','X-GBF-Metrics':prev.join(',')}
   assert.equal('saved',await d.run(url,{headers:legacy}).text())
-  const direct=[1,525,300,220,580,55,200,5,2]
+  const direct=[2,525,300,220,580,55,200,5,2,0]
   assert.ok(await publish(d.run,direct,live))
-  assert.ok(!await publish(d.run,[...direct.slice(0,8),5],live))
+  assert.ok(!await publish(d.run,[...direct.slice(0,8),5,0],live))
   const current=sample.slice()
   current[22]=130
   current[26]=1000
@@ -181,6 +181,9 @@ test('混合统计兼容 1.9.4，直接结算不改变进战中位数或被补�
   assert.equal(2,report.rows.length)
   assert.equal(513,report.summary.ready.median)
   assert.equal(525,report.quickSummary.median)
+  assert.equal(525,report.byVersion['1.9.6/quick'].duration.p95)
+  assert.equal(1000,report.byVersion['1.9.6/25'].ready.median)
+  assert.equal(0,report.byVersion['1.9.4/25'].ready.mad)
   assert.equal(1,report.priorities[4])
   assert.deepEqual(direct,Object.values(report.quick[0]).slice(1))
 })

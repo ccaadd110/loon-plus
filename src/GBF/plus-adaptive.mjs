@@ -17,7 +17,7 @@ function validWindow(s) {
   return inRange(s.prepared,s.visits,s.amount*s.visits) && inRange(s.used,0,s.prepared) &&
     inRange(s.byCount,0,128*s.visits) && inRange(s.bySize,0,128*s.visits)
 }
-const combatMax=96
+const combatMax=128
 export function tuning(state,name) {
   const fight=name==='fight',combat=fight?{combat:1}:{}
   const fresh=fight?{amount:24,units:4}:defaults
@@ -31,6 +31,7 @@ export function tuning(state,name) {
 // 战斗持续高复用且因条数遗漏明显时加两档，低复用时即使遗漏多也缩减一档。
 function combatStep(s) {
   if(!s.combat||s.used*4<s.prepared*3)return step
+  if(s.amount>=96&&s.used*10>=s.prepared*9)return step*2
   if(s.byCount<Math.max(windowSize*minExtra,s.prepared/2))return step
   return step*2
 }
@@ -47,6 +48,11 @@ function direction(s) {
   return rate>=desired && miss>=minExtra*windowSize?1:0
 }
 
+function ceiling(s) {
+  if(!s.combat)return maxAmount
+  if(s.used*10>=s.prepared*9&&s.byCount>=windowSize*minExtra)return combatMax
+  return Math.max(96,s.amount)
+}
 function decide(s) {
   let {amount,units}=s
   const change=direction(s)
@@ -54,7 +60,7 @@ function decide(s) {
     amount=Math.max(minAmount,amount-step)
     units=Math.max(minUnits,units-1)
   } else if (change>0) {
-    if (s.byCount>=windowSize) amount=Math.min(s.combat?combatMax:maxAmount,amount+combatStep(s))
+    if (s.byCount>=windowSize) amount=Math.min(ceiling(s),amount+combatStep(s))
     if (s.bySize>=windowSize) units=Math.min(maxUnits,units+1)
   }
   return {...s,amount,units,...reset}

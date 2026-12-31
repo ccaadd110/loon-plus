@@ -9,13 +9,15 @@ export function targets(value,host) {
   const hit=version.exec(value)
   if(!hit||hit[1]!==hosts.get(host))return []
   const root='https://'+hit[1]+'/'+hit[2]+'js/'
-  return [root+'vendor/require.js',root+'require-config.js']
+  return [root+'vendor/require.js',root+'require-config.js',root+'main.js']
 }
 
 function hint(url) {
   if(document.querySelector('script[src="'+url+'"],link[href="'+url+'"]'))return 0
   const tag=document.createElement('link')
-  tag.rel='preload'
+  const module=url.endsWith('/main.js')
+  if(module&&!tag.relList?.supports?.('modulepreload'))return 0
+  tag.rel=module?'modulepreload':'preload'
   tag.as='script'
   tag.href=url
   document.head.appendChild(tag)
@@ -67,7 +69,23 @@ export function measure(s,e) {
   if(e.initiatorType!=='script'&&!/[.](?:css|m?js)$/i.test(url.pathname))return
   const from=e.startTime,to=e.responseEnd
   if(!Number.isFinite(from)||!Number.isFinite(to)||to<from||to<s.begin)return
-  s.launch.push({id:group(url),from:from-s.begin,to:to-s.begin})
+  const id=group(url)
+  if(id<=3)usage(s,e,{url,id})
+  s.launch.push({id,from:from-s.begin,to:to-s.begin})
+}
+
+// 仅使用白名单下的版本化公开文件路径作本页去重，跨域全零不推断命中。
+function usage(s,e,{url,id}) {
+  if(!Array.from(hosts.values()).includes(url.hostname)||url.search||url.hash)return
+  if(!/^[/]assets(?:_en)?[/][0-9]{8,14}[/](?:js[/](?:vendor[/]require|require-config|main)[.]js|css[/]common[/]index[.]css)$/.test(url.pathname))return
+  const counts=s.counts??=Array(8).fill(0),base=id===3?4:0
+  if(e.transferSize>0){
+    counts[base+1]++
+    const seen=s.seen??=new Set(),key=url.hostname+url.pathname
+    if(seen.has(key))counts[base+3]++
+    seen.add(key)
+  }else if(e.deliveryType==='cache'||e.transferSize===0&&e.decodedBodySize>0)counts[base]++
+  else counts[base+2]++
 }
 
 const valid=v=>Number.isFinite(v)&&v<missing
@@ -97,11 +115,11 @@ export function segment(s,row) {
   const parts=full?[diff(interactive,doc),diff(dom,interactive),diff(call,dom)]:[missing,missing,missing]
   const spans=maxima(s.launch||[],full&&valid(doc)?doc:0,call)
   const suspect=largest([...parts,row[72],diff(row[32],row[31]),diff(row[33],row[32]),row[49],row[7],row[9],row[14]])
-  return [...parts,...spans,suspect,ms(s.holds||0),full?s.hints||0:0]
+  return [...parts,...spans,suspect,ms(s.holds||0),full?s.hints?.()||0:0,...(s.counts||Array(8).fill(0))]
 }
 
 export function analysis(row) {
-  if(row.length!==108)return []
+  if(![108,116].includes(row.length))return []
   const worst=steps[row[105]-1]
   const spans=row.slice(97,105)
   const show=v=>valid(v)?v:'—'
@@ -110,6 +128,8 @@ export function analysis(row) {
     '游戏脚本预加载提示 '+row[107]+' · 图片让路 '+row[106]+' 次',
     '首调用前最长资源重叠 (ms)']
   for(let i=0;i<labels.length;i+=2)lines.push(labels[i]+' '+show(spans[i])+' · '+labels[i+1]+' '+show(spans[i+1]))
+  if(row.length===116)lines.push('启动资源 · 本地 / 传输 / 未知 / 重复传输',
+    'JS '+row.slice(108,112).join(' / '),'CSS '+row.slice(112,116).join(' / '))
   lines.push('重叠不代表阻塞，缺测显示 —')
   return lines
 }

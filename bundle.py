@@ -27,6 +27,9 @@ def read_plugins():
     entry = scripts / "GBF-Plus-entry.js"
     if gbf.count(f'/Scripts/{entry.name}?v={version}")') != 1 or not entry.read_bytes():
         raise ValueError("请检查 GBF 的本机诊断脚本和版本")
+    startup = scripts / "GBF-Plus-static.js"
+    if gbf.count(f'/Scripts/{startup.name}?v={version}")') != 2 or not startup.read_bytes():
+        raise ValueError("请检查 GBF 的启动缓存脚本和版本")
     return plugins
 
 
@@ -45,7 +48,7 @@ def main():
         for name, data in plugins.items():
             if archive.read(name) != data:
                 raise ValueError(f"压缩包内版本不一致：{name}")
-    print("PASS: 3 plugins, 4 companion files, archive verified")
+    print("PASS: 3 plugins, 5 companion files, archive verified")
 
 
 if __name__ == "__main__":

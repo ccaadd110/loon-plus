@@ -11,10 +11,10 @@
       row.every(n=>Number.isInteger(n)&&n>=0&&n<=30000)
   }
   function quick(row) {
-    return row.length===9&&row[0]===1&&[1,2].includes(row[8])&&row[6]<=599
+    return ((row.length===9&&row[0]===1)||(row.length===10&&row[0]===2&&row[9]<=2000))&&[1,2].includes(row[8])&&row[6]<=599
   }
   function known(row) {
-    return valid(row)&&(count===5?row.length===22:[78,94,108].includes(row.length)||quick(row))
+    return valid(row)&&(count===5?row.length===22:[78,94,108,116].includes(row.length)||quick(row))
   }
   function parse(raw) {
     let items
@@ -47,7 +47,7 @@
   function supplement(items,now,data) {
     const [a,b,rev,step,n,mean,max,elapsed]=data
     if(!eligible(step,n,{mean,max})||elapsed>29999)return
-    const pair=items.find(([,v])=>[94,108].includes(v.length)&&v[22]===a&&v[23]===b)
+    const pair=items.find(([,v])=>[94,108,116].includes(v.length)&&v[22]===a&&v[23]===b)
     if(missingTarget(pair,now))return
     const row=pair[1],index=step===3?61:64,flag=step===3?1:2
     if(rev<=row[24]||row[index]&&!(row[93]&flag))return
@@ -58,7 +58,7 @@
   }
   function apply(items,now,row) {
     if(!valid(row))return false
-    if(size===108&&quick(row))items.push([now,row])
+    if(size>=108&&quick(row)&&row.length===(size===116?10:9))items.push([now,row])
     else if(size>=94&&row.length===8)supplement(items,now,row)
     else if(row.length===size)merge(items,now,row)
     else return false
@@ -67,11 +67,11 @@
   function accept(request) {
     if (request.method!=='GET' || !/^https:\/\/(?:gbf\.game\.mbga\.jp|game\.granbluefantasy\.jp)(?::443)?\/favicon\.ico$/.test(request.url)) return 'skip'
     const version=header(request.headers,'x-gbf-plus')
-    if(['entry-v2','entry-v3','entry-v4'].includes(version)){
+    if(['entry-v2','entry-v3','entry-v4','entry-v5'].includes(version)){
       tag=version
       key='GBFPlusEntry193'
       count=20
-      size=tag==='entry-v4'?108:tag==='entry-v3'?94:78
+      size={'entry-v2':78,'entry-v3':94,'entry-v4':108,'entry-v5':116}[tag]
     }else if(version!==tag)return 'skip'
     const data=header(request.headers,'x-gbf-metrics')
     const now=Date.now(),items=load(now)

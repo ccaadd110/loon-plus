@@ -146,7 +146,7 @@ function start(state,initial) {
   state.hop?.stop()
   s.hop=state.hop
   s.doc=state.doc
-  s.hints=state.kit.hints
+  s.hints=()=>state.kit.hints||0
   delays(s)
   if(initial)documentTiming(s)
   watch(s)
@@ -164,9 +164,8 @@ function close(state,discard=false) {
 }
 function navigate(state,initial=false) {
   state.flush()
-  state.quick.stop()
   const scene=sceneOf(location.hash)
-  if(scene==='fight'&&!document.hidden)return start(state,initial)
+  if(scene==='fight'&&!document.hidden){state.quick.stop();return start(state,initial)}
   const s=state.current
   if(!s?.write){
     close(state)
@@ -176,6 +175,7 @@ function navigate(state,initial=false) {
     const skip=state.hop?.active()||document.hidden
     return state.quick.visit(location.hash,at,{skip,initial,mode})
   }
+  state.quick.stop()
   return nextStage(state,s,scene)
 }
 function nextStage(state,s,scene) {
@@ -203,8 +203,9 @@ function listen(state) {
   document.addEventListener('pointerup',touch,true)
   document.addEventListener('click',touch,true)
   window.addEventListener('hashchange',()=>navigate(state),true)
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)close(state)},true)
-  window.addEventListener('pagehide',()=>close(state),true)
+  function hide(){state.quick.stop();close(state)}
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)hide()},true)
+  window.addEventListener('pagehide',hide,true)
 }
 export function timeline(kit) {
   const state={hop:kit.hop,kit,quick:quick(kit,()=>!document.hidden&&!kit.sleeping)}

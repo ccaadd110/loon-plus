@@ -35,7 +35,7 @@ export function summarize(rows,total,round) {
 }
 
 function detail(n) {
-  if(![94,108].includes(n.length))return []
+  if(![94,108,116].includes(n.length))return []
   const show=i=>n[i]===30000?'—':n[i]
   const origin=['','整页','近期触摸','路由'][n[25]]
   return [...analysis(n),origin+'起算至按钮 '+show(26)+' ms · 路由 / 探测 '+show(27)+' / '+show(28),
